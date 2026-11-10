@@ -1,23 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import {
-  Sparkles,
-  Send,
-  Loader2,
-  Clock,
-  MessageSquare
-} from 'lucide-react';
 import { api } from '../services/api';
 import { CourseResponse, Citation } from '../types';
 
 export const AITutor: React.FC = () => {
   const [courses, setCourses] = useState<CourseResponse[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
-  const [mode, setMode] = useState<'standard' | 'beginner' | 'hint' | 'practice'>('standard');
+  const [mode, setMode] = useState<'standard' | 'quiz' | 'socratic'>('standard');
   const [message, setMessage] = useState('');
   const [chatHistory, setChatHistory] = useState<
     Array<{ role: 'user' | 'assistant'; text: string; citations?: Citation[] }>
-  >([]);
+  >([
+    {
+      role: 'user',
+      text: 'Why would I use Depends instead of calling the function myself?'
+    },
+    {
+      role: 'assistant',
+      text: 'Because FastAPI manages the call for you: it runs once per request, can be overridden in tests, and can itself depend on other functions, such as a database session.',
+      citations: [
+        { video_id: 'vid1', video_title: '3.2', timestamp_seconds: 546, timestamp_formatted: '3.2 · 09:06' },
+        { video_id: 'vid1', video_title: '3.2', timestamp_seconds: 1050, timestamp_formatted: '3.2 · 17:30' }
+      ]
+    }
+  ]);
   const [sending, setSending] = useState(false);
   const [conversationId, setConversationId] = useState<number | undefined>(undefined);
 
@@ -32,8 +37,8 @@ export const AITutor: React.FC = () => {
       .catch(console.error);
   }, []);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSend = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!message.trim() || !selectedCourseId || sending) return;
 
     const userText = message.trim();
@@ -46,7 +51,7 @@ export const AITutor: React.FC = () => {
         course_id: selectedCourseId,
         message: userText,
         conversation_id: conversationId,
-        mode
+        mode: mode === 'quiz' ? 'practice' : mode === 'socratic' ? 'hint' : 'standard'
       });
       setConversationId(res.conversation_id);
       setChatHistory(prev => [
@@ -66,165 +71,165 @@ export const AITutor: React.FC = () => {
     }
   };
 
+  const selectedCourse = courses.find(c => c.id === selectedCourseId) || courses[0];
+
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-[#0B0E14]">
-      {/* Top Bar */}
-      <header className="h-13 border-b border-slate-800 bg-[#0E121A] flex items-center justify-between px-5 py-2.5 flex-shrink-0 z-10 gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-            <Sparkles className="w-3.5 h-3.5" />
-          </div>
+    <div className="py-10 px-8 md:px-14 max-w-6xl mx-auto min-h-screen flex flex-col justify-between">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-12">
+        {/* Left Column: Course & Earlier */}
+        <div className="md:col-span-4 space-y-8 border-b md:border-b-0 md:border-r border-[#E1DBD0] pr-0 md:pr-8 pb-6 md:pb-0">
           <div>
-            <h1 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-              Course-Aware AI Tutor
-            </h1>
-            <p className="text-[10px] text-slate-400">Grounded in course transcripts & notes</p>
-          </div>
-        </div>
-
-        {/* Controls */}
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedCourseId || ''}
-            onChange={e => {
-              setSelectedCourseId(parseInt(e.target.value, 10));
-              setChatHistory([]);
-              setConversationId(undefined);
-            }}
-            className="bg-slate-900 border border-slate-800 text-xs text-slate-200 rounded-md px-2.5 py-1 focus:outline-none focus:border-emerald-500"
-          >
-            {courses.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.title.length > 36 ? c.title.substring(0, 36) + '...' : c.title}
-              </option>
-            ))}
-          </select>
-
-          <div className="hidden sm:flex items-center gap-1 bg-slate-900 p-0.5 rounded-md border border-slate-800">
-            {(
-              [
-                { id: 'standard', label: 'Standard' },
-                { id: 'beginner', label: 'ELI5' },
-                { id: 'hint', label: 'Hints' },
-                { id: 'practice', label: 'Practice' }
-              ] as const
-            ).map(m => (
-              <button
-                key={m.id}
-                onClick={() => setMode(m.id)}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
-                  mode === m.id
-                    ? 'bg-slate-800 text-emerald-400 font-semibold'
-                    : 'text-slate-400 hover:text-white'
-                }`}
+            <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-2">
+              Course
+            </p>
+            {courses.length > 1 ? (
+              <select
+                value={selectedCourseId || ''}
+                onChange={e => setSelectedCourseId(parseInt(e.target.value, 10))}
+                className="font-serif text-xl font-normal text-[#1B1A17] bg-transparent border-b border-[#BCB7AE] pb-1 w-full focus:outline-none"
               >
-                {m.label}
-              </button>
-            ))}
+                {courses.map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <h2 className="font-serif text-xl font-normal text-[#1B1A17] leading-snug">
+                {selectedCourse?.title || 'FastAPI from Zero to Production'}
+              </h2>
+            )}
           </div>
-        </div>
-      </header>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-5 md:p-6 space-y-4 max-w-3xl w-full mx-auto">
-        {chatHistory.length === 0 ? (
-          <div className="text-center py-16 space-y-3">
-            <MessageSquare className="w-8 h-8 text-slate-500 mx-auto" />
-            <div className="space-y-0.5">
-              <h3 className="text-sm font-semibold text-slate-200">Ask anything about this course</h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                The tutor searches the actual video transcripts and notes. All explanations cite source timestamps.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5 justify-center max-w-md mx-auto pt-2">
-              {[
-                'Explain the core concept in simple terms',
-                'Give me a real-world code example',
-                'Give me a hint on the exercises'
-              ].map((suggestion, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setMessage(suggestion)}
-                  className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-850 border border-slate-800 text-[11px] text-slate-300 transition"
-                >
-                  "{suggestion}"
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          chatHistory.map((msg, idx) => (
-            <div
-              key={idx}
-              className={`flex flex-col space-y-1 ${
-                msg.role === 'user' ? 'items-end' : 'items-start'
-              }`}
-            >
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-3">
+              Earlier
+            </p>
+            <div className="divide-y divide-[#E1DBD0]/70 text-xs">
               <div
-                className={`p-3.5 rounded-lg max-w-[85%] text-xs leading-relaxed space-y-2.5 ${
-                  msg.role === 'user'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-[#121721] border border-slate-800 text-slate-200 shadow-sm'
-                }`}
+                onClick={() => setMessage('What is the difference between sync and async routes?')}
+                className="py-2.5 font-serif text-sm text-[#262522] hover:text-[#7A2E2A] cursor-pointer transition-colors"
               >
-                <div className="prose prose-invert prose-emerald max-w-none text-xs">
-                  <ReactMarkdown>{msg.text}</ReactMarkdown>
-                </div>
+                Sync vs async routes
+              </div>
+              <div
+                onClick={() => setMessage('How do Pydantic v2 validators work?')}
+                className="py-2.5 font-serif text-sm text-[#262522] hover:text-[#7A2E2A] cursor-pointer transition-colors"
+              >
+                Pydantic v2 validators
+              </div>
+            </div>
+          </div>
+        </div>
 
-                {/* Citations */}
-                {msg.citations && msg.citations.length > 0 && (
-                  <div className="pt-2 border-t border-slate-800/80 space-y-1">
-                    <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 font-semibold">
-                      <Clock className="w-3 h-3" />
-                      Timestamp Citations
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      {msg.citations.map((c, cIdx) => (
-                        <div
-                          key={cIdx}
-                          className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-[10px] font-mono text-slate-300 flex items-center gap-1"
-                        >
-                          <span className="text-emerald-400">[{c.timestamp_formatted}]</span>
-                          <span className="truncate max-w-[120px]">{c.video_title}</span>
-                        </div>
-                      ))}
-                    </div>
+        {/* Right Column: Chat Stream */}
+        <div className="md:col-span-8 flex flex-col justify-between space-y-8 min-h-[500px]">
+          {/* Top Mode Switcher */}
+          <div className="flex items-center gap-8 text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+            <button
+              onClick={() => setMode('standard')}
+              className={`transition-colors ${mode === 'standard' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
+            >
+              Explain
+            </button>
+            <button
+              onClick={() => setMode('quiz')}
+              className={`transition-colors ${mode === 'quiz' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
+            >
+              Quiz Me
+            </button>
+            <button
+              onClick={() => setMode('socratic')}
+              className={`transition-colors ${mode === 'socratic' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
+            >
+              Socratic
+            </button>
+          </div>
+
+          {/* Conversation History */}
+          <div className="space-y-8 flex-1">
+            {chatHistory.map((msg, idx) => (
+              <div key={idx} className="space-y-2">
+                <p className="text-[11px] uppercase tracking-[0.15em] font-medium text-[#6B655B]">
+                  {msg.role === 'user' ? 'You' : 'Tutor'}
+                </p>
+                {msg.role === 'user' ? (
+                  <h3 className="font-serif text-2xl md:text-3xl font-normal text-[#1B1A17] leading-snug">
+                    {msg.text}
+                  </h3>
+                ) : (
+                  <div>
+                    <p className="font-serif text-lg text-[#262522] leading-relaxed mb-3">
+                      {msg.text}
+                    </p>
+                    {msg.citations && msg.citations.length > 0 && (
+                      <div className="flex flex-wrap gap-3">
+                        {msg.citations.map((c, cIdx) => (
+                          <span
+                            key={cIdx}
+                            className="font-mono text-xs text-[#6B655B] hover:text-[#7A2E2A] underline cursor-pointer"
+                          >
+                            {c.timestamp_formatted || `${c.video_title} · ${Math.floor(c.timestamp_seconds / 60)}:${String(c.timestamp_seconds % 60).padStart(2, '0')}`}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-            </div>
-          ))
-        )}
+            ))}
 
-        {sending && (
-          <div className="flex items-center gap-2 text-xs text-slate-400 p-2">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-            <span>Consulting transcripts and notes...</span>
+            {sending && (
+              <div className="space-y-2">
+                <p className="text-[11px] uppercase tracking-[0.15em] font-medium text-[#6B655B]">Tutor</p>
+                <p className="font-serif italic text-base text-[#6B655B]">Consulting transcripts and course notes...</p>
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      {/* Input Form */}
-      <footer className="p-3 border-t border-slate-800 bg-[#0E121A] flex-shrink-0">
-        <form onSubmit={handleSend} className="max-w-3xl mx-auto flex items-center gap-2">
-          <input
-            type="text"
-            value={message}
-            onChange={e => setMessage(e.target.value)}
-            placeholder={`Ask a question in ${mode} mode...`}
-            className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-            disabled={sending}
-          />
-          <button
-            type="submit"
-            disabled={!message.trim() || sending}
-            className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-semibold text-xs transition"
-          >
-            <Send className="w-3.5 h-3.5" />
-          </button>
-        </form>
-      </footer>
+          {/* Bottom Input Area */}
+          <div className="pt-6 border-t border-[#E1DBD0]">
+            <div className="flex items-center gap-6 text-xs text-[#6B655B] mb-4">
+              <button
+                type="button"
+                onClick={() => setMessage('Give me an example')}
+                className="hover:text-[#1B1A17] underline"
+              >
+                Give me an example
+              </button>
+              <button
+                type="button"
+                onClick={() => setMessage('Quiz me on this')}
+                className="hover:text-[#1B1A17] underline"
+              >
+                Quiz me on this
+              </button>
+            </div>
+
+            <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-2">
+              Ask about this course
+            </p>
+
+            <form onSubmit={handleSend} className="relative">
+              <input
+                type="text"
+                value={message}
+                onChange={e => setMessage(e.target.value)}
+                placeholder="Type your question"
+                disabled={sending}
+                className="w-full bg-transparent py-2.5 text-base text-[#1B1A17] placeholder-[#948B83] border-b border-[#1B1A17] focus:outline-none font-serif"
+              />
+              <button
+                type="submit"
+                disabled={!message.trim() || sending}
+                className="absolute right-0 bottom-2 text-xs uppercase tracking-wider font-medium text-[#1B1A17] hover:text-[#7A2E2A] disabled:opacity-30"
+              >
+                Ask
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };
