@@ -1,0 +1,27 @@
+import os
+from pathlib import Path
+from pydantic_settings import BaseSettings
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+BACKUPS_DIR = DATA_DIR / "backups"
+BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+
+class Settings(BaseSettings):
+    APP_NAME: str = "CourseForge"
+    DATABASE_URL: str = f"sqlite:///{DATA_DIR / 'courseforge.db'}"
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    DEFAULT_LLM_MODEL: str = "qwen2.5-coder:7b"
+    OPENAI_API_BASE: str = ""
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = ""
+    ACTIVE_PROVIDER: str = "ollama"  # 'ollama' or 'openai'
+    WHISPER_FALLBACK_ENABLED: bool = False
+    WHISPER_MODEL_SIZE: str = "base"
+
+    class Config:
+        env_file = ".env"
+        extra = "ignore"
+
+settings = Settings()
