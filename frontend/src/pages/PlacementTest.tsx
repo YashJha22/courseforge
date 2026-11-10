@@ -1,10 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import {
-  Sparkles,
-  ArrowLeft,
-  Check
-} from 'lucide-react';
+import { Check } from 'lucide-react';
 import { api } from '../services/api';
 import { QuizResponse, PlacementResultResponse, CourseDetailResponse } from '../types';
 
@@ -37,7 +33,7 @@ export const PlacementTest: React.FC = () => {
   }, [courseId]);
 
   if (loading) {
-    return <div className="p-8 text-center text-slate-400 text-xs">Loading placement test...</div>;
+    return <div className="py-20 text-center text-xs text-[#6B655B] font-serif">Loading diagnostic test...</div>;
   }
 
   const handleSubmit = async () => {
@@ -66,37 +62,31 @@ export const PlacementTest: React.FC = () => {
   };
 
   return (
-    <div className="p-6 md:p-8 max-w-3xl mx-auto space-y-6">
+    <div className="py-10 px-8 md:px-14 max-w-4xl mx-auto space-y-10">
       {/* Header */}
-      <div className="flex items-center gap-3 pb-1 border-b border-slate-800/60">
-        <Link
-          to={`/courses/${courseId}`}
-          className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-        <div>
-          <span className="text-[10px] font-mono text-emerald-400 uppercase font-semibold">
-            Diagnostic Assessment
-          </span>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100">
-            Placement Test: {course?.title}
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Answer these questions to evaluate existing mastery and skip lessons you already understand.
-          </p>
-        </div>
+      <div>
+        <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-2">
+          Diagnostic Test · {course?.title}
+        </p>
+        <h1 className="font-serif text-4xl md:text-5xl font-normal text-[#1B1A17] tracking-tight mb-2">
+          What you already know.
+        </h1>
+        <p className="font-serif text-base text-[#262522]">
+          Twelve questions, ten minutes. We will detect your mastery and skip lessons you don't need.
+        </p>
       </div>
 
       {!result ? (
-        <div className="space-y-4">
+        <div className="space-y-8">
           {placementQuiz?.questions.map((q, idx) => (
-            <div key={q.id} className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
-              <span className="text-[11px] font-mono text-slate-400">Question {idx + 1} of {placementQuiz.questions.length}</span>
-              <h3 className="text-xs font-semibold text-slate-100 leading-snug">
+            <div key={q.id} className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] space-y-4">
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                Question {idx + 1} of {placementQuiz.questions.length}
+              </p>
+              <h3 className="font-serif text-xl text-[#1B1A17] leading-snug">
                 {q.question_text}
               </h3>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {q.options.map((opt, optIdx) => {
                   const isSelected = answers[q.id] === optIdx;
                   return (
@@ -104,14 +94,14 @@ export const PlacementTest: React.FC = () => {
                       key={optIdx}
                       type="button"
                       onClick={() => setAnswers({ ...answers, [q.id]: optIdx })}
-                      className={`w-full p-2.5 rounded-lg border text-xs font-medium text-left transition flex items-center justify-between ${
+                      className={`w-full p-3 font-serif text-sm border text-left transition flex items-center justify-between ${
                         isSelected
-                          ? 'bg-emerald-500/10 border-emerald-500 text-emerald-300'
-                          : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-[#1B1A17] text-[#F6F2EA] border-[#1B1A17]'
+                          : 'bg-[#F6F2EA] text-[#1B1A17] border-[#BCB7AE] hover:border-[#1B1A17]'
                       }`}
                     >
                       <span>{opt}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[#F6F2EA]" />}
                     </button>
                   );
                 })}
@@ -123,58 +113,40 @@ export const PlacementTest: React.FC = () => {
             <button
               onClick={handleSubmit}
               disabled={submitting || Object.keys(answers).length === 0}
-              className="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm"
+              className="px-6 py-3 bg-[#1B1A17] hover:bg-[#2C2B27] disabled:opacity-50 text-[#F6F2EA] text-xs font-medium uppercase tracking-wider transition-colors rounded-none"
             >
-              {submitting ? 'Evaluating...' : 'Calculate My Plan'}
+              {submitting ? 'Calculating...' : 'Calculate My Plan'}
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-5 animate-in fade-in duration-200">
-          <div className="p-5 rounded-xl bg-[#121721] border border-slate-800 space-y-2">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-emerald-400" />
-              <h3 className="text-sm font-bold text-slate-100">Diagnostic Results</h3>
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Overall diagnostic score: <strong className="font-mono text-emerald-400">{result.overall_score_percentage}%</strong>.
-              You demonstrated mastery in {result.strong_modules.length} module(s).
-              We recommend skipping {result.recommended_skip_lesson_ids.length} lessons from your roadmap.
+        <div className="space-y-8">
+          <div className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] space-y-2">
+            <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+              Diagnostic Results
+            </p>
+            <p className="font-serif text-lg text-[#1B1A17] leading-relaxed">
+              Diagnostic score: <strong className="text-[#7A2E2A] font-semibold">{result.overall_score_percentage}%</strong>.
+              Mastery demonstrated in {result.strong_modules.length} module(s). We recommend skipping {result.recommended_skip_lesson_ids.length} lessons from your schedule.
             </p>
           </div>
 
           {/* Module Breakdown */}
-          <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Module Performance
-            </span>
+          <div className="divide-y divide-[#E1DBD0]">
             {course?.modules.map(mod => {
               const score = result.module_scores[mod.id] ?? 0;
               const isStrong = result.strong_modules.includes(mod.id);
 
               return (
-                <div
-                  key={mod.id}
-                  className={`p-3 rounded-lg border flex items-center justify-between gap-3 text-xs ${
-                    isStrong
-                      ? 'bg-emerald-950/20 border-emerald-500/30 text-emerald-200'
-                      : 'bg-[#121721] border-slate-800 text-slate-300'
-                  }`}
-                >
+                <div key={mod.id} className="py-4 flex items-center justify-between">
                   <div>
-                    <h5 className="font-semibold text-slate-100">{mod.title}</h5>
-                    <p className="text-[10px] text-slate-400">{mod.lessons.length} Lessons</p>
+                    <h5 className="font-serif text-lg text-[#1B1A17]">{mod.title}</h5>
+                    <p className="text-xs text-[#6B655B]">{mod.lessons.length} Lessons</p>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-[11px] font-bold">{score}%</span>
-                    <span
-                      className={`text-[9px] font-semibold uppercase px-1.5 py-0.2 rounded ${
-                        isStrong
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {isStrong ? 'Can Skip' : 'To Learn'}
+                  <div className="flex items-center gap-4">
+                    <span className="font-mono text-sm text-[#1B1A17]">{score}%</span>
+                    <span className={`text-xs uppercase tracking-wider ${isStrong ? 'text-[#7A2E2A] font-semibold' : 'text-[#6B655B]'}`}>
+                      {isStrong ? 'Skip' : 'Study'}
                     </span>
                   </div>
                 </div>
@@ -182,16 +154,16 @@ export const PlacementTest: React.FC = () => {
             })}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-4 pt-4">
             <button
               onClick={() => setResult(null)}
-              className="px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold text-xs"
+              className="text-xs text-[#6B655B] underline"
             >
               Retake
             </button>
             <button
               onClick={handleApplySkips}
-              className="px-5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm"
+              className="px-6 py-3 bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase tracking-wider rounded-none"
             >
               Apply Recommended Plan
             </button>
