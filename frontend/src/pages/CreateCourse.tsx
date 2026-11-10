@@ -1,19 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Link as LinkIcon,
-  Search,
-  Sparkles,
-  CheckCircle2,
-  Clock,
-  Layers,
-  AlertCircle,
-  Loader2,
-  ListOrdered
-} from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import { InspectURLResponse, SettingsResponse } from '../types';
-import { ProgressBar } from '../components/ProgressBar';
 
 export const CreateCourse: React.FC = () => {
   const navigate = useNavigate();
@@ -22,7 +11,7 @@ export const CreateCourse: React.FC = () => {
   const [inspectData, setInspectData] = useState<InspectURLResponse | null>(null);
   const [selectedVideos, setSelectedVideos] = useState<Set<string>>(new Set());
   const [knowledgeLevel, setKnowledgeLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('beginner');
-  const [dailyMinutes, setDailyMinutes] = useState<number>(60);
+  const [dailyMinutes, setDailyMinutes] = useState<number>(45);
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +60,8 @@ export const CreateCourse: React.FC = () => {
     return () => clearInterval(interval);
   }, [jobId, jobStatus, navigate]);
 
-  const handleInspect = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleInspect = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!url.trim()) return;
 
     setInspecting(true);
@@ -109,8 +98,8 @@ export const CreateCourse: React.FC = () => {
 
     setError(null);
     setJobStatus('processing');
-    setJobStep('Initializing Pipeline');
-    setJobProgress(5);
+    setJobStep('Extracting transcripts');
+    setJobProgress(15);
     setJobLogs(['Preparing background job worker...']);
 
     try {
@@ -128,173 +117,76 @@ export const CreateCourse: React.FC = () => {
     }
   };
 
+  // Estimate total days based on duration and daily minutes
+  const totalSeconds = inspectData?.videos
+    .filter(v => selectedVideos.has(v.video_id))
+    .reduce((acc, v) => acc + (v.duration_seconds || 0), 0) || 0;
+  const totalMinutes = Math.round(totalSeconds / 60);
+  const calculatedDays = Math.max(1, Math.ceil(totalMinutes / (dailyMinutes || 45)));
+
   return (
-    <div className="p-6 md:p-8 max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="pb-1 border-b border-slate-800/60">
-        <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-100">
-          Create Course
-        </h1>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Paste any YouTube video or playlist to synthesize structured lessons, notes, and a daily roadmap.
+    <div className="py-10 px-8 md:px-14 max-w-5xl mx-auto space-y-10">
+      {/* Top Header */}
+      <div>
+        <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-2">
+          New Course
         </p>
+        <h1 className="font-serif text-4xl md:text-5xl font-normal text-[#1B1A17] tracking-tight">
+          Paste a video or playlist.
+        </h1>
       </div>
 
-      {/* URL Input Form */}
-      <form onSubmit={handleInspect} className="space-y-3">
-        <div className="p-1.5 rounded-xl bg-[#121721] border border-slate-800 flex items-center gap-2">
-          <div className="pl-2.5 text-slate-400">
-            <LinkIcon className="w-4 h-4 text-emerald-400" />
-          </div>
+      {/* URL Input */}
+      <div>
+        <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-2">
+          YouTube Link
+        </p>
+        <form onSubmit={handleInspect} className="relative">
           <input
             type="url"
             value={url}
             onChange={e => setUrl(e.target.value)}
-            placeholder="Paste YouTube playlist or video URL..."
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleInspect();
+              }
+            }}
+            placeholder="youtube.com/playlist?list=..."
             required
-            className="flex-1 bg-transparent px-2 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
             disabled={inspecting || jobStatus === 'processing'}
+            className="w-full bg-transparent py-2.5 text-base md:text-lg text-[#1B1A17] placeholder-[#948B83] border-b border-[#1B1A17] focus:outline-none font-serif"
           />
           <button
             type="submit"
-            disabled={inspecting || jobStatus === 'processing'}
-            className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-semibold text-xs transition flex items-center gap-1.5"
+            disabled={inspecting || jobStatus === 'processing' || !url.trim()}
+            className="absolute right-0 bottom-2 text-xs uppercase tracking-wider font-medium text-[#1B1A17] hover:text-[#7A2E2A] disabled:opacity-40"
           >
-            {inspecting ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Inspecting...</span>
-              </>
-            ) : (
-              <>
-                <Search className="w-3.5 h-3.5" />
-                <span>Inspect</span>
-              </>
-            )}
+            {inspecting ? 'Inspecting...' : 'Inspect'}
           </button>
-        </div>
-      </form>
+        </form>
+
+        {inspectData && (
+          <p className="text-xs text-[#6B655B] mt-2.5">
+            {inspectData.is_playlist ? 'Playlist detected' : 'Video detected'} · {inspectData.total_videos} videos · {inspectData.total_duration_formatted} · {inspectData.channel_name}
+          </p>
+        )}
+      </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{error}</span>
+        <div className="p-4 bg-[#EFE9DD] border border-[#BCB7AE] text-xs text-[#7A2E2A]">
+          {error}
         </div>
       )}
 
-      {/* Pre-flight Inspection Results */}
+      {/* Pre-flight Inspection Results & Settings */}
       {inspectData && (
-        <div className="space-y-5 animate-in fade-in duration-200">
-          {/* Metadata Overview Card */}
-          <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-14 h-14 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden border border-slate-700/60">
-                {inspectData.thumbnail_url ? (
-                  <img src={inspectData.thumbnail_url} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">YT</div>
-                )}
-              </div>
-              <div className="space-y-0.5 min-w-0">
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded bg-slate-800 text-emerald-400 border border-slate-700">
-                  {inspectData.is_playlist ? 'Playlist' : 'Single Video'}
-                </span>
-                <h3 className="text-sm font-bold text-slate-100 truncate">{inspectData.title}</h3>
-                <p className="text-[11px] text-slate-400">
-                  {inspectData.channel_name} · {inspectData.total_videos} {inspectData.total_videos === 1 ? 'video' : 'videos'} · {inspectData.total_duration_formatted}
-                </p>
-              </div>
-            </div>
-
-            <div className="text-right flex-shrink-0">
-              <span className="text-[11px] text-slate-400 block">Selected</span>
-              <span className="text-xs font-mono font-bold text-emerald-400">
-                {selectedVideos.size} / {inspectData.videos.length} videos
-              </span>
-            </div>
-          </div>
-
-          {/* Configuration Options: Pacing & Model */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {/* Knowledge Level */}
-            <div className="p-3.5 rounded-xl bg-[#121721] border border-slate-800 space-y-2">
-              <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-emerald-400" />
-                Target Level
-              </span>
-              <div className="grid grid-cols-3 gap-1">
-                {(['beginner', 'intermediate', 'advanced'] as const).map(lvl => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setKnowledgeLevel(lvl)}
-                    className={`py-1.5 text-xs font-medium rounded-md capitalize transition ${
-                      knowledgeLevel === lvl
-                        ? 'bg-emerald-500 text-slate-950 font-semibold'
-                        : 'bg-slate-900/60 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {lvl}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Daily Commitment */}
-            <div className="p-3.5 rounded-xl bg-[#121721] border border-slate-800 space-y-2">
-              <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                Daily Budget
-              </span>
-              <div className="grid grid-cols-4 gap-1">
-                {[30, 60, 90, 120].map(mins => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => setDailyMinutes(mins)}
-                    className={`py-1.5 text-xs font-mono font-medium rounded-md transition ${
-                      dailyMinutes === mins
-                        ? 'bg-emerald-500 text-slate-950 font-semibold'
-                        : 'bg-slate-900/60 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {mins}m
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Model Selection */}
-            <div className="p-3.5 rounded-xl bg-[#121721] border border-slate-800 space-y-2">
-              <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                Local LLM Model
-              </span>
-              <select
-                value={selectedModel}
-                onChange={e => setSelectedModel(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 text-xs text-slate-200 rounded-md p-1.5 focus:outline-none focus:border-emerald-500"
-              >
-                {settings?.available_ollama_models.map(m => (
-                  <option key={m} value={m}>
-                    {m} (Ollama)
-                  </option>
-                ))}
-                {settings?.openai_model && (
-                  <option value={settings.openai_model}>
-                    {settings.openai_model} (OpenAI)
-                  </option>
-                )}
-              </select>
-            </div>
-          </div>
-
-          {/* Video Selection List */}
-          <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <ListOrdered className="w-3.5 h-3.5 text-emerald-400" />
-                Playlist Videos ({inspectData.videos.length})
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pt-4">
+          {/* Left Column: Videos list */}
+          <div className="md:col-span-7 space-y-4">
+            <div className="pb-2 border-b border-[#E1DBD0] flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                Videos · {selectedVideos.size} of {inspectData.videos.length} Selected
               </span>
               <button
                 type="button"
@@ -305,80 +197,178 @@ export const CreateCourse: React.FC = () => {
                     setSelectedVideos(new Set(inspectData.videos.map(v => v.video_id)));
                   }
                 }}
-                className="text-[11px] text-emerald-400 hover:underline font-medium"
+                className="text-xs text-[#6B655B] hover:text-[#1B1A17] underline"
               >
-                {selectedVideos.size === inspectData.videos.length ? 'Deselect All' : 'Select All'}
+                {selectedVideos.size === inspectData.videos.length ? 'Deselect all' : 'Select all'}
               </button>
             </div>
 
-            <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
-              {inspectData.videos.map(v => {
+            <div className="divide-y divide-[#E1DBD0]/70">
+              {inspectData.videos.map((v, idx) => {
                 const isChecked = selectedVideos.has(v.video_id);
+                const orderNum = String(idx + 1).padStart(2, '0');
                 return (
                   <div
                     key={v.video_id}
                     onClick={() => toggleVideo(v.video_id)}
-                    className={`p-2.5 rounded-lg border transition cursor-pointer flex items-center justify-between gap-3 text-xs ${
-                      isChecked
-                        ? 'bg-slate-900 border-slate-700/80 text-slate-200'
-                        : 'bg-slate-950/40 border-slate-800/60 text-slate-500 opacity-60'
-                    }`}
+                    className="py-3 flex items-center justify-between gap-4 cursor-pointer group"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => {}}
-                        className="rounded border-slate-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {/* Square Checkbox matching design: Terracotta solid when checked */}
+                      <div
+                        className={`w-3.5 h-3.5 flex-shrink-0 transition-colors ${
+                          isChecked
+                            ? 'bg-[#7A2E2A] border border-[#7A2E2A]'
+                            : 'border border-[#BCB7AE] bg-transparent'
+                        }`}
                       />
-                      <span className="font-mono text-[10px] text-slate-400 w-5">#{v.order_index}</span>
-                      <span className="truncate font-medium">{v.title}</span>
+                      <span className="font-mono text-xs text-[#6B655B] w-5 flex-shrink-0">
+                        {orderNum}
+                      </span>
+                      {/* Video Thumbnail */}
+                      <div className="w-16 h-10 bg-[#1B1A17] flex-shrink-0 overflow-hidden">
+                        {v.thumbnail_url ? (
+                          <img src={v.thumbnail_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full bg-[#1B1A17]" />
+                        )}
+                      </div>
+                      <span className={`font-serif text-base truncate transition-colors ${
+                        isChecked ? 'text-[#1B1A17]' : 'text-[#6B655B] line-through opacity-70'
+                      }`}>
+                        {v.title}
+                      </span>
                     </div>
-                    <span className="font-mono text-[10px] text-slate-400 flex-shrink-0">
+
+                    <span className="font-mono text-xs text-[#6B655B] flex-shrink-0">
                       {v.duration_formatted}
                     </span>
                   </div>
                 );
               })}
             </div>
+
+            <p className="text-xs text-[#6B655B] pt-2">
+              Select videos to include · {selectedVideos.size} active
+            </p>
           </div>
 
-          {/* Action Trigger */}
-          <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              onClick={handleGenerate}
-              disabled={jobStatus === 'processing'}
-              className="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm flex items-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5 fill-current" />
-              Generate Course
-            </button>
+          {/* Right Column: Settings */}
+          <div className="md:col-span-5 space-y-8">
+            {/* Level */}
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-3">
+                Level
+              </p>
+              <div className="flex items-center gap-6">
+                {(['beginner', 'intermediate', 'advanced'] as const).map(lvl => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setKnowledgeLevel(lvl)}
+                    className={`font-serif text-lg capitalize transition-colors ${
+                      knowledgeLevel === lvl
+                        ? 'text-[#7A2E2A] underline underline-offset-4 font-normal'
+                        : 'text-[#1B1A17] hover:text-[#7A2E2A]'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Each Day */}
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-1">
+                Each Day
+              </p>
+              <div className="flex items-baseline gap-2">
+                <span className="font-serif text-4xl text-[#1B1A17] font-normal">
+                  {dailyMinutes}
+                </span>
+                <span className="text-sm text-[#6B655B]">minutes</span>
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                {[30, 45, 60, 90].map(mins => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setDailyMinutes(mins)}
+                    className={`text-xs px-2.5 py-1 border transition-colors ${
+                      dailyMinutes === mins
+                        ? 'border-[#1B1A17] bg-[#1B1A17] text-[#F6F2EA]'
+                        : 'border-[#BCB7AE] text-[#6B655B] hover:border-[#1B1A17]'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Finish In */}
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-1">
+                Finish In
+              </p>
+              <div className="flex items-baseline gap-2">
+                <span className="font-serif text-4xl text-[#1B1A17] font-normal">
+                  {calculatedDays}
+                </span>
+                <span className="text-sm text-[#6B655B]">days</span>
+              </div>
+            </div>
+
+            {/* Generate Button */}
+            <div>
+              <button
+                type="button"
+                onClick={handleGenerate}
+                disabled={jobStatus === 'processing'}
+                className="w-full bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium tracking-wider uppercase py-3.5 px-6 rounded-none transition-colors"
+              >
+                Generate course
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Progress Dialog */}
+      {/* Building Progress State */}
       {jobStatus === 'processing' && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-xl bg-[#121721] border border-slate-800 p-5 space-y-4 shadow-xl">
-            <div className="space-y-1 text-center">
-              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mx-auto">
-                <Loader2 className="w-5 h-5 animate-spin" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-100">Generating Course</h3>
-              <p className="text-xs text-emerald-400 font-medium">{jobStep}</p>
-            </div>
+        <div className="pt-6 border-t border-[#E1DBD0] space-y-6">
+          <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+            Building · Step {jobProgress < 25 ? '1' : jobProgress < 50 ? '2' : jobProgress < 75 ? '3' : '4'} of 4
+          </p>
 
-            <ProgressBar progress={jobProgress} size="sm" showText />
-
-            <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-mono text-slate-400 h-28 overflow-y-auto space-y-0.5">
-              {jobLogs.map((log, idx) => (
-                <div key={idx} className="leading-tight">
-                  {log}
-                </div>
-              ))}
+          <div className="divide-y divide-[#E1DBD0]/70 text-sm">
+            <div className="py-2.5 flex items-center justify-between">
+              <span className="font-serif text-base text-[#1B1A17]">Fetching playlist & metadata</span>
+              <span className="text-xs text-[#6B655B]">Done</span>
             </div>
+            <div className="py-2.5 flex items-center justify-between">
+              <span className="font-serif text-base text-[#7A2E2A]">
+                {jobStep || 'Extracting transcripts'}
+              </span>
+              <span className="text-xs font-mono text-[#7A2E2A]">
+                {Math.round(jobProgress)}%
+              </span>
+            </div>
+            <div className="py-2.5 flex items-center justify-between">
+              <span className="font-serif text-base text-[#6B655B]">
+                Analysing content · Building curriculum · Writing lessons · Preparing assessments
+              </span>
+              <span className="text-xs text-[#6B655B]">
+                {jobProgress > 50 ? 'In progress' : 'Waiting'}
+              </span>
+            </div>
+          </div>
+
+          {/* Whisper notice / Callout box */}
+          <div className="p-4 bg-[#EFE9DD] border border-[#BCB7AE] flex items-center justify-between text-xs text-[#1B1A17]">
+            <span>Using Ollama local model with whisper transcription fallback enabled.</span>
+            <span className="text-[#6B655B]">Active</span>
           </div>
         </div>
       )}

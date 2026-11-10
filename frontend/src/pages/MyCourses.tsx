@@ -1,15 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  BookOpen,
-  Trash2,
-  Plus,
-  Layers,
-  ArrowRight
-} from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { CourseResponse } from '../types';
-import { ProgressBar } from '../components/ProgressBar';
 
 export const MyCourses: React.FC = () => {
   const [courses, setCourses] = useState<CourseResponse[]>([]);
@@ -48,44 +41,39 @@ export const MyCourses: React.FC = () => {
   });
 
   return (
-    <div className="p-6 md:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="py-10 px-8 md:px-14 max-w-6xl mx-auto space-y-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1 border-b border-slate-800/60">
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-4 pb-2 border-b border-[#E1DBD0]">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-100">My Courses</h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Your personal local library of synthesized video courses.
+          <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-2">
+            Library
           </p>
+          <h1 className="font-serif text-4xl md:text-5xl font-normal text-[#1B1A17] tracking-tight">
+            My Courses.
+          </h1>
         </div>
-        <Link
-          to="/create"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm w-fit"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Create Course
-        </Link>
-      </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-1.5">
-        {(['all', 'active', 'completed'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setFilter(tab)}
-            className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition ${
-              filter === tab
-                ? 'bg-slate-800 text-emerald-400 font-semibold'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
+        {/* Filter Tabs */}
+        <div className="flex items-center gap-6 text-xs font-medium uppercase tracking-wider text-[#6B655B]">
+          {(['all', 'active', 'completed'] as const).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setFilter(tab)}
+              className={`transition-colors ${
+                filter === tab
+                  ? 'text-[#7A2E2A] underline underline-offset-4'
+                  : 'hover:text-[#1B1A17]'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Course Cards Grid */}
       {filteredCourses.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredCourses.map(course => {
             const hours = Math.floor(course.total_duration_seconds / 3600);
             const minutes = Math.floor((course.total_duration_seconds % 3600) / 60);
@@ -94,63 +82,61 @@ export const MyCourses: React.FC = () => {
             return (
               <div
                 key={course.id}
-                className="group rounded-xl bg-[#121721] border border-slate-800/80 overflow-hidden hover:border-slate-700/80 transition flex flex-col justify-between"
+                className="bg-[#EFE9DD] border border-[#E1DBD0] flex flex-col justify-between group hover:border-[#1B1A17] transition-colors"
               >
                 <div>
-                  {/* Thumbnail / Header */}
-                  <div className="relative aspect-video w-full bg-slate-900 overflow-hidden border-b border-slate-800/80">
+                  {/* Thumbnail */}
+                  <div className="relative aspect-video w-full bg-[#1B1A17] overflow-hidden">
                     {course.thumbnail_url ? (
                       <img
                         src={course.thumbnail_url}
                         alt=""
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover opacity-80 group-hover:opacity-90 transition-opacity"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-slate-600 text-xs font-mono">YT</div>
+                      <div className="w-full h-full bg-[#1B1A17]" />
                     )}
-                    <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/70 backdrop-blur-sm text-[10px] font-mono text-emerald-400 border border-slate-800">
-                      {course.difficulty_level}
-                    </div>
-                    <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/70 backdrop-blur-sm text-[10px] font-mono text-slate-300 border border-slate-800">
+                    <div className="absolute top-2 right-2 px-2 py-0.5 bg-[#1B1A17] text-[#F6F2EA] text-[10px] font-mono">
                       {durationStr}
                     </div>
                   </div>
 
                   {/* Body Content */}
-                  <div className="p-4 space-y-2.5">
-                    <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">
-                      {course.channel_name || 'YouTube Creator'}
-                    </span>
-                    <h3 className="text-sm font-semibold text-slate-100 line-clamp-2 leading-snug group-hover:text-emerald-400 transition">
+                  <div className="p-5 space-y-2">
+                    <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                      {course.channel_name || 'Course'} · {course.total_modules} Modules
+                    </p>
+                    <h3 className="font-serif text-xl text-[#1B1A17] leading-snug line-clamp-2">
                       {course.title}
                     </h3>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                      <span>{course.total_modules} Modules</span>
-                      <span>·</span>
-                      <span>{course.total_lessons} Lessons</span>
-                    </div>
 
-                    <div className="pt-1">
-                      <ProgressBar progress={course.completion_percentage} size="sm" showText />
+                    {/* Thin Progress line */}
+                    <div className="w-full bg-[#E1DBD0] h-[2px] mt-4">
+                      <div
+                        className="bg-[#7A2E2A] h-[2px]"
+                        style={{ width: `${course.completion_percentage || 0}%` }}
+                      />
                     </div>
+                    <p className="text-xs text-[#6B655B] pt-1">
+                      {course.completion_percentage}% complete · {course.completed_lessons} of {course.total_lessons} done
+                    </p>
                   </div>
                 </div>
 
                 {/* Footer Controls */}
-                <div className="p-3 bg-slate-900/40 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                <div className="p-5 pt-0 flex items-center justify-between gap-3">
                   <Link
                     to={`/courses/${course.id}`}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-md bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs transition"
+                    className="flex-1 py-2.5 px-4 bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase tracking-wider text-center transition-colors rounded-none"
                   >
                     Open Course
-                    <ArrowRight className="w-3 h-3" />
                   </Link>
                   <button
                     onClick={e => handleDelete(e, course.id, course.title)}
-                    className="p-1.5 rounded-md text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                    className="p-2 text-[#6B655B] hover:text-[#7A2E2A] transition-colors"
                     title="Delete course"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -158,20 +144,13 @@ export const MyCourses: React.FC = () => {
           })}
         </div>
       ) : (
-        <div className="p-8 rounded-xl bg-[#121721] border border-slate-800 text-center space-y-3">
-          <BookOpen className="w-6 h-6 text-slate-500 mx-auto" />
-          <div className="space-y-0.5">
-            <h3 className="text-sm font-semibold text-slate-200">No courses in this view</h3>
-            <p className="text-xs text-slate-400">
-              Create a course from any YouTube video or playlist to begin learning.
-            </p>
-          </div>
+        <div className="py-20 text-center space-y-4">
+          <p className="font-serif text-xl text-[#1B1A17]">No courses in this view.</p>
           <Link
             to="/create"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 font-semibold text-xs"
+            className="inline-block bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase tracking-wider px-6 py-3"
           >
-            <Plus className="w-3 h-3" />
-            Create Course
+            Create New Course
           </Link>
         </div>
       )}
