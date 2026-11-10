@@ -4,49 +4,42 @@
 
 @layer base {
   :root {
-    --bg-main: #0B0E14;
-    --bg-surface: #121721;
-    --bg-surface-hover: #18202E;
-    --bg-surface-elevated: #1E2738;
-    --border-subtle: #1E2738;
-    --border-strong: #2A364B;
-    --text-primary: #F1F5F9;
-    --text-secondary: #94A3B8;
-    --text-muted: #64748B;
-  }
-
-  .light {
-    --bg-main: #F8FAFC;
-    --bg-surface: #FFFFFF;
-    --bg-surface-hover: #F1F5F9;
-    --bg-surface-elevated: #E2E8F0;
-    --border-subtle: #E2E8F0;
-    --border-strong: #CBD5E1;
-    --text-primary: #0F172A;
-    --text-secondary: #475569;
-    --text-muted: #94A3B8;
+    --bg-main: #F6F2EA;
+    --bg-surface: #EFE9DD;
+    --bg-surface-hover: #E7E0D2;
+    --bg-surface-elevated: #E3DCD0;
+    --border-subtle: #E1DBD0;
+    --border-strong: #BCB7AE;
+    --text-primary: #1B1A17;
+    --text-secondary: #262522;
+    --text-muted: #6B655B;
+    --accent: #7A2E2A;
   }
 
   body {
     background-color: var(--bg-main);
     color: var(--text-primary);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    letter-spacing: -0.01em;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, .font-serif {
+    font-family: 'Newsreader', Georgia, Cambria, 'Times New Roman', serif;
   }
 }
 
-/* Custom scrollbars */
+/* Editorial Minimal Scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
-  border-radius: 9999px;
+  background: #BCB7AE;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: #948B83;
 }
