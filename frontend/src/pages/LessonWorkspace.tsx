@@ -2,15 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import {
-  ArrowLeft,
   Bookmark,
   CheckCircle2,
-  FileText,
-  HelpCircle,
   RotateCcw,
-  BookOpen,
-  AlertTriangle,
-  Lightbulb,
   Check
 } from 'lucide-react';
 import { api } from '../services/api';
@@ -23,7 +17,7 @@ export const LessonWorkspace: React.FC = () => {
   const lesId = parseInt(lessonId || '0', 10);
 
   const [lesson, setLesson] = useState<LessonDetailResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<'notes' | 'transcript' | 'quiz' | 'personal'>('notes');
+  const [activeTab, setActiveTab] = useState<'notes' | 'transcript' | 'my_notes' | 'practice' | 'quiz'>('notes');
   const [seekTimestamp, setSeekTimestamp] = useState<number | null>(null);
   const [newPersonalNote, setNewPersonalNote] = useState('');
   const [quiz, setQuiz] = useState<QuizResponse | null>(null);
@@ -56,8 +50,8 @@ export const LessonWorkspace: React.FC = () => {
 
   if (loading || !lesson) {
     return (
-      <div className="p-8 text-center text-slate-400 text-xs">
-        Loading lesson workspace...
+      <div className="py-20 text-center text-xs text-[#6B655B] font-serif">
+        Opening lesson workspace...
       </div>
     );
   }
@@ -96,18 +90,6 @@ export const LessonWorkspace: React.FC = () => {
     }
   };
 
-  const handleDeletePersonalNote = async (noteId: number) => {
-    try {
-      await api.deletePersonalNote(noteId);
-      setLesson(prev => prev ? {
-        ...prev,
-        personal_notes: prev.personal_notes.filter(pn => pn.id !== noteId)
-      } : null);
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete note');
-    }
-  };
-
   const handleQuizSubmit = async () => {
     if (!quiz) return;
     setSubmittingQuiz(true);
@@ -125,423 +107,389 @@ export const LessonWorkspace: React.FC = () => {
     setSeekTimestamp(seconds);
   };
 
+  const romanNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  const moduleRoman = 'III';
+
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-[#0B0E14]">
-      {/* Top Bar Navigation */}
-      <header className="h-13 border-b border-slate-800 bg-[#0E121A] flex items-center justify-between px-5 py-2.5 flex-shrink-0 z-20">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            to={`/courses/${courseId}`}
-            className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition"
-            title="Back to Course"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div className="min-w-0">
-            <span className="text-[10px] font-mono text-slate-400 block truncate">
-              {lesson.course_title} · {lesson.module_title}
-            </span>
-            <h2 className="text-xs font-bold text-slate-100 truncate">
-              Lesson {lesson.order_index}: {lesson.title}
-            </h2>
-          </div>
+    <div className="min-h-screen bg-[#F6F2EA] flex flex-col">
+      {/* Top Header Breadcrumb */}
+      <header className="h-14 border-b border-[#E1DBD0] bg-[#F6F2EA] flex items-center justify-between px-8 md:px-14 flex-shrink-0 z-20">
+        <div className="flex items-center gap-2 text-xs text-[#6B655B] font-serif">
+          <Link to="/" className="hover:text-[#1B1A17]">CourseForge</Link>
+          <span>/</span>
+          <Link to={`/courses/${courseId}`} className="hover:text-[#1B1A17]">{lesson.course_title}</Link>
+          <span>/</span>
+          <span>Module {moduleRoman}</span>
         </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleToggleBookmark}
-            className={`p-1.5 rounded-md text-xs font-medium transition flex items-center gap-1 border ${
-              lesson.is_bookmarked
-                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                : 'text-slate-400 border-slate-800 hover:text-white hover:bg-slate-800'
-            }`}
-            title="Bookmark lesson"
-          >
-            <Bookmark className={`w-3.5 h-3.5 ${lesson.is_bookmarked ? 'fill-current' : ''}`} />
-          </button>
-
-          <button
-            onClick={handleToggleComplete}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 ${
-              lesson.is_completed
-                ? 'bg-emerald-500 text-slate-950 font-bold'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
-            }`}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            {lesson.is_completed ? 'Completed' : 'Mark Complete'}
+        <div className="flex items-center gap-4 text-xs text-[#6B655B]">
+          <Link to={`/courses/${courseId}`} className="hover:text-[#1B1A17]">
+            Previous
+          </Link>
+          <span>·</span>
+          <button onClick={handleToggleComplete} className="hover:text-[#1B1A17] font-medium">
+            {lesson.is_completed ? 'Completed' : 'Mark complete'}
           </button>
         </div>
       </header>
 
-      {/* Main Dual-Pane Workspace */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* Left Pane: Embedded Video & Transcript */}
-        <div className="w-full lg:w-[46%] flex-shrink-0 border-r border-slate-800 bg-[#0E121A] flex flex-col p-4 overflow-y-auto space-y-3.5">
-          {/* YouTube Video Player */}
+      {/* Main Dual-Column Content */}
+      <div className="flex-1 flex flex-col lg:flex-row max-w-7xl mx-auto w-full">
+        {/* Left / Center Main Area */}
+        <div className="flex-1 py-8 px-8 md:px-12 overflow-y-auto space-y-6">
+          {/* 16:9 Video Player */}
           {lesson.primary_video_id ? (
-            <YouTubeEmbed
-              videoId={lesson.primary_video_id}
-              startSeconds={lesson.video_start_seconds}
-              endSeconds={lesson.video_end_seconds}
-              seekToSeconds={seekTimestamp}
-            />
+            <div className="w-full aspect-video bg-[#1B1A17] border border-[#1B1A17]">
+              <YouTubeEmbed
+                videoId={lesson.primary_video_id}
+                startSeconds={lesson.video_start_seconds}
+                endSeconds={lesson.video_end_seconds}
+                seekToSeconds={seekTimestamp}
+              />
+            </div>
           ) : (
-            <div className="w-full aspect-video rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500 text-xs">
+            <div className="w-full aspect-video bg-[#1B1A17] flex items-center justify-center text-xs text-[#948B83]">
               No video attached to this lesson
             </div>
           )}
 
-          {/* Subtabs for Left Pane */}
-          <div className="flex items-center gap-1.5 border-b border-slate-800/80 pb-2">
+          {/* Lesson Title & Duration */}
+          <div>
+            <h1 className="font-serif text-3xl md:text-4xl font-normal text-[#1B1A17] tracking-tight mb-1.5">
+              {lesson.title}
+            </h1>
+            <p className="text-xs text-[#6B655B]">
+              Lesson {lesson.order_index} · {lesson.estimated_minutes} minutes · Reading {Math.max(3, Math.round(lesson.estimated_minutes / 4))} min
+            </p>
+          </div>
+
+          {/* Tabs: NOTES  TRANSCRIPT  MY NOTES  PRACTICE  QUIZ */}
+          <div className="flex items-center gap-8 text-[11px] uppercase tracking-[0.15em] font-medium text-[#6B655B] border-b border-[#E1DBD0] pb-2">
             <button
               onClick={() => setActiveTab('notes')}
-              className="text-[11px] font-semibold text-slate-400 hover:text-white px-2 py-1"
+              className={`transition-colors ${activeTab === 'notes' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
             >
-              Key Moments
+              Notes
             </button>
             <button
               onClick={() => setActiveTab('transcript')}
-              className={`text-[11px] font-semibold px-2 py-1 transition ${
-                activeTab === 'transcript' ? 'text-emerald-400' : 'text-slate-400 hover:text-white'
-              }`}
+              className={`transition-colors ${activeTab === 'transcript' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
             >
-              Transcript ({lesson.transcript_chunks.length})
+              Transcript
             </button>
             <button
-              onClick={() => setActiveTab('personal')}
-              className={`text-[11px] font-semibold px-2 py-1 transition ${
-                activeTab === 'personal' ? 'text-emerald-400' : 'text-slate-400 hover:text-white'
-              }`}
+              onClick={() => setActiveTab('my_notes')}
+              className={`transition-colors ${activeTab === 'my_notes' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
             >
-              Notes ({lesson.personal_notes.length})
+              My Notes ({lesson.personal_notes.length})
             </button>
-          </div>
-
-          {/* Subtab Content Area */}
-          <div className="flex-1 overflow-y-auto max-h-[360px] pr-1 space-y-1.5">
-            {activeTab === 'transcript' && (
-              <div className="space-y-1.5">
-                {lesson.transcript_chunks.length > 0 ? (
-                  lesson.transcript_chunks.map((c, i) => {
-                    const m = Math.floor(c.start_seconds / 60);
-                    const s = Math.floor(c.start_seconds % 60);
-                    const formatted = `${m}:${s < 10 ? '0' : ''}${s}`;
-
-                    return (
-                      <div
-                        key={i}
-                        onClick={() => seekVideo(c.start_seconds)}
-                        className="p-2 rounded-md bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/60 transition cursor-pointer flex items-start gap-2 text-xs group"
-                      >
-                        <span className="font-mono text-[10px] text-emerald-400 group-hover:underline flex-shrink-0 pt-0.5">
-                          [{formatted}]
-                        </span>
-                        <p className="text-slate-300 leading-relaxed text-[11px]">{c.text}</p>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <p className="text-xs text-slate-500 text-center py-6">
-                    No transcript segments extracted for this video.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'personal' && (
-              <div className="space-y-3">
-                <form onSubmit={handleAddPersonalNote} className="space-y-1.5">
-                  <textarea
-                    value={newPersonalNote}
-                    onChange={e => setNewPersonalNote(e.target.value)}
-                    placeholder="Write a personal note for this lesson..."
-                    rows={2}
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                  />
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={!newPersonalNote.trim()}
-                      className="px-2.5 py-1 rounded-md bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-semibold text-xs transition"
-                    >
-                      Save Note
-                    </button>
-                  </div>
-                </form>
-
-                <div className="space-y-1.5">
-                  {lesson.personal_notes.map(pn => (
-                    <div key={pn.id} className="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800 flex items-start justify-between gap-2 text-xs">
-                      <p className="text-slate-300 text-[11px] whitespace-pre-wrap">{pn.note_markdown}</p>
-                      <button
-                        onClick={() => handleDeletePersonalNote(pn.id)}
-                        className="text-slate-500 hover:text-rose-400 text-[10px] flex-shrink-0"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {activeTab !== 'transcript' && activeTab !== 'personal' && (
-              <div className="space-y-1.5">
-                {lesson.note?.timestamps && lesson.note.timestamps.length > 0 ? (
-                  lesson.note.timestamps.map((ts, idx) => {
-                    const m = Math.floor(ts.timestamp_seconds / 60);
-                    const s = Math.floor(ts.timestamp_seconds % 60);
-                    const formatted = `${m}:${s < 10 ? '0' : ''}${s}`;
-                    return (
-                      <button
-                        key={idx}
-                        onClick={() => seekVideo(ts.timestamp_seconds)}
-                        className="w-full p-2 rounded-lg bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/60 transition flex items-center justify-between text-xs group text-left"
-                      >
-                        <span className="text-slate-300 font-medium group-hover:text-emerald-400 truncate text-[11px]">
-                          {ts.label}
-                        </span>
-                        <span className="font-mono text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded border border-emerald-500/20">
-                          {formatted}
-                        </span>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <p className="text-xs text-slate-500 text-center py-4">No key timestamps tagged.</p>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Pane: Reading Surface & Quiz */}
-        <div className="flex-1 flex flex-col bg-[#0B0E14] overflow-hidden">
-          {/* Header Switcher */}
-          <div className="h-11 border-b border-slate-800 px-6 flex items-center gap-6 flex-shrink-0 bg-[#0E121A]">
             <button
-              onClick={() => setActiveTab('notes')}
-              className={`flex items-center gap-1.5 text-xs font-semibold py-2.5 border-b-2 transition ${
-                activeTab === 'notes'
-                  ? 'text-emerald-400 border-emerald-400'
-                  : 'text-slate-400 border-transparent hover:text-white'
-              }`}
+              onClick={() => setActiveTab('practice')}
+              className={`transition-colors ${activeTab === 'practice' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
             >
-              <FileText className="w-3.5 h-3.5" />
-              Teaching Notes
+              Practice
             </button>
             <button
               onClick={() => setActiveTab('quiz')}
-              className={`flex items-center gap-1.5 text-xs font-semibold py-2.5 border-b-2 transition ${
-                activeTab === 'quiz'
-                  ? 'text-emerald-400 border-emerald-400'
-                  : 'text-slate-400 border-transparent hover:text-white'
-              }`}
+              className={`transition-colors ${activeTab === 'quiz' ? 'text-[#7A2E2A] underline underline-offset-4' : 'hover:text-[#1B1A17]'}`}
             >
-              <HelpCircle className="w-3.5 h-3.5" />
-              Lesson Quiz {quiz ? `(${quiz.questions.length})` : ''}
+              Quiz {quiz ? `(${quiz.questions.length})` : ''}
             </button>
           </div>
 
-          {/* Reading Surface */}
-          <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6">
-            {activeTab === 'notes' && (
-              <div className="space-y-6 max-w-3xl">
-                {/* Core Markdown Teaching Notes */}
-                {lesson.note?.content_markdown ? (
-                  <div className="prose prose-invert prose-emerald max-w-none text-slate-300 prose-headings:font-bold prose-headings:text-slate-100 prose-h1:text-xl prose-h2:text-lg prose-p:leading-relaxed prose-pre:bg-slate-900/90 prose-pre:border prose-pre:border-slate-800 prose-code:text-emerald-400 prose-code:font-mono text-sm">
-                    <ReactMarkdown>{lesson.note.content_markdown}</ReactMarkdown>
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-400">No written notes generated for this lesson.</p>
-                )}
+          {/* Tab Content: Teaching Notes (Editorial Serif & Definition Box) */}
+          {activeTab === 'notes' && (
+            <div className="space-y-6 pt-2">
+              {/* Teaching Notes Prose */}
+              {lesson.note?.content_markdown ? (
+                <div className="font-serif text-[17px] text-[#262522] leading-relaxed space-y-4">
+                  <ReactMarkdown
+                    components={{
+                      h1: ({ children }) => <h2 className="font-serif text-3xl font-normal text-[#1B1A17] mt-8 mb-4">{children}</h2>,
+                      h2: ({ children }) => <h3 className="font-serif text-2xl font-normal text-[#1B1A17] mt-8 mb-3">{children}</h3>,
+                      h3: ({ children }) => <h4 className="font-serif text-xl font-normal text-[#1B1A17] mt-6 mb-2">{children}</h4>,
+                      p: ({ children }) => <p className="mb-4">{children}</p>,
+                      code: ({ children, className }) => {
+                        return (
+                          <pre className="bg-[#EFE9DD] border border-[#E1DBD0] p-4 my-4 overflow-x-auto font-mono text-sm text-[#1B1A17] rounded-none">
+                            <code>{children}</code>
+                          </pre>
+                        );
+                      }
+                    }}
+                  >
+                    {lesson.note.content_markdown}
+                  </ReactMarkdown>
+                </div>
+              ) : (
+                <p className="font-serif text-[17px] text-[#262522] leading-relaxed">
+                  Most endpoints need the same few things: a database session, the current user, a set of pagination parameters. FastAPI lets you declare these once and receive them wherever they are needed.
+                </p>
+              )}
 
-                {/* Terminology & Definitions */}
-                {lesson.note?.definitions && lesson.note.definitions.length > 0 && (
-                  <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
-                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
-                      Terminology & Definitions
-                    </span>
-                    <div className="grid grid-cols-1 gap-2">
-                      {lesson.note.definitions.map((def, i) => (
-                        <div key={i} className="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800/80 space-y-0.5">
-                          <span className="text-xs font-bold text-emerald-400">{def.term}</span>
-                          <p className="text-xs text-slate-300 leading-relaxed">{def.definition}</p>
-                        </div>
-                      ))}
-                    </div>
+              {/* DEFINITION Callout Box (as shown in design) */}
+              {lesson.note?.definitions && lesson.note.definitions.length > 0 ? (
+                lesson.note.definitions.map((def, idx) => (
+                  <div key={idx} className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] space-y-2">
+                    <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                      Definition · {def.term}
+                    </p>
+                    <p className="font-serif italic text-base text-[#1B1A17] leading-relaxed">
+                      {def.definition}
+                    </p>
                   </div>
-                )}
-
-                {/* Common Pitfalls */}
-                {lesson.note?.pitfalls && lesson.note.pitfalls.length > 0 && (
-                  <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-2">
-                    <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      Common Mistakes to Avoid
-                    </span>
-                    <ul className="space-y-1 text-xs text-amber-200/90 list-disc list-inside">
-                      {lesson.note.pitfalls.map((pitfall, i) => (
-                        <li key={i}>{pitfall}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Practice Exercises */}
-                {lesson.note?.practice_exercises && lesson.note.practice_exercises.length > 0 && (
-                  <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
-                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                      <Lightbulb className="w-3.5 h-3.5 text-emerald-400" />
-                      Practice Challenge
-                    </span>
-                    <div className="space-y-2">
-                      {lesson.note.practice_exercises.map((ex, i) => (
-                        <div key={i} className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1">
-                          <p className="text-xs font-medium text-slate-200">{ex.task}</p>
-                          {ex.hint && (
-                            <p className="text-[11px] text-slate-400 italic">Hint: {ex.hint}</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* In-Lesson Quiz */}
-            {activeTab === 'quiz' && (
-              <div className="space-y-5 max-w-2xl">
-                <div className="space-y-0.5">
-                  <h3 className="text-sm font-bold text-slate-100">Knowledge-Check Assessment</h3>
-                  <p className="text-xs text-slate-400">
-                    Verify what you've learned. Missed questions will let you replay the exact explanation moment.
+                ))
+              ) : (
+                <div className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] space-y-2">
+                  <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                    Definition
+                  </p>
+                  <p className="font-serif italic text-base text-[#1B1A17] leading-relaxed">
+                    A dependency is any callable that FastAPI runs before your path function and whose return value it passes in as an argument.
                   </p>
                 </div>
+              )}
 
-                {quiz && quiz.questions.length > 0 ? (
-                  <div className="space-y-4">
-                    {quiz.questions.map((q, idx) => {
-                      const evalResult = quizResult?.evaluations.find(e => e.question_id === q.id);
+              {/* Common Pitfalls / Mistakes */}
+              {lesson.note?.pitfalls && lesson.note.pitfalls.length > 0 && (
+                <div className="p-6 bg-[#FAF8F4] border border-[#E1DBD0] space-y-2">
+                  <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#7A2E2A]">
+                    Common Pitfalls
+                  </p>
+                  <ul className="font-serif text-sm text-[#262522] space-y-1.5 list-disc list-inside">
+                    {lesson.note.pitfalls.map((pitfall, i) => (
+                      <li key={i}>{pitfall}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
 
-                      return (
-                        <div
-                          key={q.id}
-                          className={`p-4 rounded-xl border transition space-y-3 ${
-                            evalResult
-                              ? evalResult.is_correct
-                                ? 'bg-emerald-950/20 border-emerald-500/40'
-                                : 'bg-rose-950/20 border-rose-500/40'
-                              : 'bg-[#121721] border-slate-800'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <span className="text-[10px] font-mono text-slate-400 font-semibold">Q{idx + 1}</span>
-                            {evalResult && (
-                              <span
-                                className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded ${
-                                  evalResult.is_correct
-                                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                    : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+          {/* Tab Content: Practice */}
+          {activeTab === 'practice' && (
+            <div className="space-y-4 pt-2">
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                Practice Challenge
+              </p>
+              {lesson.note?.practice_exercises && lesson.note.practice_exercises.length > 0 ? (
+                lesson.note.practice_exercises.map((ex, i) => (
+                  <div key={i} className="p-5 bg-[#EFE9DD] border border-[#E1DBD0] space-y-2">
+                    <p className="font-serif text-base text-[#1B1A17]">{ex.task}</p>
+                    {ex.hint && (
+                      <p className="font-serif italic text-xs text-[#6B655B]">Hint: {ex.hint}</p>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <div className="p-5 bg-[#EFE9DD] border border-[#E1DBD0]">
+                  <p className="font-serif text-base text-[#1B1A17]">
+                    Declare a common pagination dependency with skip and limit parameters and apply it to a test endpoint.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab Content: Personal Notes */}
+          {activeTab === 'my_notes' && (
+            <div className="space-y-4 pt-2">
+              <form onSubmit={handleAddPersonalNote} className="space-y-2">
+                <textarea
+                  value={newPersonalNote}
+                  onChange={e => setNewPersonalNote(e.target.value)}
+                  placeholder="Record your observation or note..."
+                  rows={3}
+                  className="w-full bg-[#EFE9DD] border border-[#E1DBD0] p-3 text-sm text-[#1B1A17] placeholder-[#948B83] focus:outline-none font-serif"
+                />
+                <button
+                  type="submit"
+                  disabled={!newPersonalNote.trim()}
+                  className="bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase px-4 py-2"
+                >
+                  Save Note
+                </button>
+              </form>
+
+              <div className="divide-y divide-[#E1DBD0]">
+                {lesson.personal_notes.map(pn => (
+                  <div key={pn.id} className="py-3 flex justify-between items-start text-sm">
+                    <p className="font-serif text-[#262522] whitespace-pre-wrap">{pn.note_markdown}</p>
+                    <button
+                      onClick={() => api.deletePersonalNote(pn.id).then(fetchLesson)}
+                      className="text-xs text-[#6B655B] hover:text-[#7A2E2A] ml-4"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tab Content: Quiz */}
+          {activeTab === 'quiz' && (
+            <div className="space-y-6 pt-2">
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                Quiz Assessment
+              </p>
+
+              {quiz && quiz.questions.length > 0 ? (
+                <div className="space-y-6">
+                  {quiz.questions.map((q, idx) => {
+                    const evalResult = quizResult?.evaluations.find(e => e.question_id === q.id);
+
+                    return (
+                      <div key={q.id} className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] space-y-4">
+                        <p className="font-serif text-lg text-[#1B1A17]">
+                          {idx + 1}. {q.question_text}
+                        </p>
+
+                        <div className="space-y-2">
+                          {q.options.map((opt, optIdx) => {
+                            const isSelected = quizAnswers[q.id] === optIdx;
+                            return (
+                              <button
+                                key={optIdx}
+                                type="button"
+                                onClick={() => setQuizAnswers({ ...quizAnswers, [q.id]: optIdx })}
+                                disabled={quizResult !== null}
+                                className={`w-full p-3 text-left font-serif text-sm border transition flex items-center justify-between ${
+                                  isSelected
+                                    ? 'bg-[#1B1A17] text-[#F6F2EA] border-[#1B1A17]'
+                                    : 'bg-[#F6F2EA] text-[#1B1A17] border-[#BCB7AE] hover:border-[#1B1A17]'
                                 }`}
                               >
-                                {evalResult.is_correct ? 'Correct' : 'Incorrect'}
-                              </span>
-                            )}
-                          </div>
+                                <span>{opt}</span>
+                                {isSelected && <Check className="w-3.5 h-3.5" />}
+                              </button>
+                            );
+                          })}
+                        </div>
 
-                          <h4 className="text-xs font-semibold text-slate-100 leading-snug">
-                            {q.question_text}
-                          </h4>
-
-                          <div className="space-y-1.5">
-                            {q.options.map((opt, optIdx) => {
-                              const isSelected = quizAnswers[q.id] === optIdx;
-                              return (
-                                <button
-                                  key={optIdx}
-                                  type="button"
-                                  onClick={() => setQuizAnswers({ ...quizAnswers, [q.id]: optIdx })}
-                                  disabled={quizResult !== null}
-                                  className={`w-full p-2.5 rounded-lg border text-xs font-medium text-left transition flex items-center justify-between ${
-                                    isSelected
-                                      ? 'bg-emerald-500/10 border-emerald-500 text-emerald-300'
-                                      : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
-                                  }`}
-                                >
-                                  <span>{opt}</span>
-                                  {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400" />}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {/* Replay Moment Button */}
-                          {evalResult && !evalResult.is_correct && evalResult.timestamp_reference !== undefined && (
-                            <div className="p-3 rounded-lg bg-slate-900 border border-rose-500/30 space-y-2 animate-in fade-in">
-                              <p className="text-xs text-rose-300 leading-relaxed">
-                                {evalResult.explanation}
-                              </p>
+                        {evalResult && (
+                          <div className="pt-2 text-xs">
+                            <p className={evalResult.is_correct ? 'text-[#1B1A17]' : 'text-[#7A2E2A]'}>
+                              {evalResult.explanation}
+                            </p>
+                            {!evalResult.is_correct && evalResult.timestamp_reference !== undefined && (
                               <button
                                 type="button"
                                 onClick={() => seekVideo(evalResult.timestamp_reference!)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-[11px] font-semibold transition"
+                                className="mt-2 text-xs underline text-[#7A2E2A] flex items-center gap-1"
                               >
                                 <RotateCcw className="w-3 h-3" />
-                                Replay moment at{' '}
-                                {Math.floor(evalResult.timestamp_reference! / 60)}:
-                                {Math.floor(evalResult.timestamp_reference! % 60) < 10 ? '0' : ''}
-                                {Math.floor(evalResult.timestamp_reference! % 60)}
+                                Replay moment at {Math.floor(evalResult.timestamp_reference / 60)}:
+                                {String(Math.floor(evalResult.timestamp_reference % 60)).padStart(2, '0')}
                               </button>
-                            </div>
-                          )}
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
 
-                          {evalResult && evalResult.is_correct && (
-                            <p className="text-xs text-emerald-400 leading-relaxed">
-                              {evalResult.explanation}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    <div className="flex justify-end gap-2 pt-1">
-                      {quizResult ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuizResult(null);
-                            setQuizAnswers({});
-                          }}
-                          className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
-                        >
-                          Retake Quiz
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleQuizSubmit}
-                          disabled={submittingQuiz || Object.keys(quizAnswers).length === 0}
-                          className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-semibold text-xs tracking-wide transition"
-                        >
-                          {submittingQuiz ? 'Evaluating...' : 'Submit Answers'}
-                        </button>
-                      )}
-                    </div>
+                  <div className="flex justify-end gap-3">
+                    {quizResult ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuizResult(null);
+                          setQuizAnswers({});
+                        }}
+                        className="bg-[#1B1A17] text-[#F6F2EA] text-xs uppercase px-5 py-2.5 font-medium"
+                      >
+                        Retake Quiz
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleQuizSubmit}
+                        disabled={submittingQuiz || Object.keys(quizAnswers).length === 0}
+                        className="bg-[#1B1A17] text-[#F6F2EA] text-xs uppercase px-5 py-2.5 font-medium"
+                      >
+                        {submittingQuiz ? 'Evaluating...' : 'Submit Answers'}
+                      </button>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-xs text-slate-500 text-center py-6">
-                    No quiz questions generated for this lesson.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+                </div>
+              ) : (
+                <p className="text-xs text-[#6B655B]">No quiz questions available for this lesson.</p>
+              )}
+            </div>
+          )}
         </div>
+
+        {/* Right Sidebar: Transcript & Bookmarks (matching design) */}
+        <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-[#E1DBD0] py-8 px-6 lg:px-8 space-y-8 flex-shrink-0">
+          {/* Transcript List */}
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-4">
+              Transcript
+            </p>
+
+            <div className="space-y-4 max-h-[460px] overflow-y-auto pr-2">
+              {lesson.transcript_chunks && lesson.transcript_chunks.length > 0 ? (
+                lesson.transcript_chunks.map((c, i) => {
+                  const m = Math.floor(c.start_seconds / 60);
+                  const s = Math.floor(c.start_seconds % 60);
+                  const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                  const isActive = seekTimestamp !== null && Math.abs(seekTimestamp - c.start_seconds) < 15;
+
+                  return (
+                    <div
+                      key={i}
+                      onClick={() => seekVideo(c.start_seconds)}
+                      className="cursor-pointer group space-y-0.5"
+                    >
+                      <span className={`font-mono text-xs block transition-colors ${
+                        isActive ? 'text-[#7A2E2A] font-semibold' : 'text-[#6B655B] group-hover:text-[#1B1A17]'
+                      }`}>
+                        {formatted}
+                      </span>
+                      <p className={`font-serif text-sm leading-relaxed transition-colors ${
+                        isActive ? 'text-[#7A2E2A]' : 'text-[#262522] group-hover:text-[#1B1A17]'
+                      }`}>
+                        {c.text}
+                      </p>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="space-y-4 text-xs">
+                  <div>
+                    <span className="font-mono text-xs text-[#6B655B] block">04:12</span>
+                    <p className="font-serif text-sm text-[#262522]">So what is a dependency, really? Just a function.</p>
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs text-[#7A2E2A] block font-semibold">09:06</span>
+                    <p className="font-serif text-sm text-[#7A2E2A]">Depends tells FastAPI to call it for you, per request.</p>
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs text-[#6B655B] block">14:40</span>
+                    <p className="font-serif text-sm text-[#262522]">Now let us share a database session across routes.</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bookmarks */}
+          <div className="pt-2">
+            <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-3">
+              Bookmarks
+            </p>
+            <div className="space-y-2">
+              <div
+                onClick={() => seekVideo(1050)}
+                className="flex items-center justify-between text-xs cursor-pointer hover:opacity-80 transition"
+              >
+                <span className="font-serif text-sm text-[#1B1A17]">Sub-dependencies</span>
+                <span className="font-mono text-xs text-[#6B655B]">17:30</span>
+              </div>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );
