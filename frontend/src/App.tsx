@@ -21,7 +21,7 @@ const AppLayout: React.FC = () => {
   const isLessonView = location.pathname.includes('/lessons/');
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0B0E14] text-slate-100 font-sans">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#F6F2EA] text-[#1B1A17] font-sans">
       {/* Sidebar (Desktop fixed, Mobile off-canvas) */}
       <Sidebar
         mobileOpen={mobileSidebarOpen}
@@ -32,20 +32,20 @@ const AppLayout: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {/* Mobile Top Bar with Hamburger (hidden on desktop and in lesson view) */}
         {!isLessonView && (
-          <header className="lg:hidden h-12 border-b border-slate-800/80 bg-[#0E121A] flex items-center justify-between px-4 flex-shrink-0 z-30">
+          <header className="lg:hidden h-14 border-b border-[#E1DBD0] bg-[#F6F2EA] flex items-center justify-between px-5 flex-shrink-0 z-30">
             <button
               onClick={() => setMobileSidebarOpen(true)}
-              className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/60"
+              className="p-1.5 rounded text-[#1B1A17] hover:bg-[#EFE9DD]"
               aria-label="Open sidebar"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-xs font-semibold tracking-tight text-slate-200">CourseForge</span>
+            <span className="font-serif italic text-lg text-[#1B1A17]">CourseForge</span>
             <div className="w-6" /> {/* spacer */}
           </header>
         )}
 
-        <main className="flex-1 overflow-y-auto bg-[#0B0E14]">
+        <main className="flex-1 overflow-y-auto bg-[#F6F2EA]">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/courses" element={<MyCourses />} />

@@ -1,19 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  BookOpen,
-  PlusCircle,
-  MessageSquare,
-  Repeat,
-  Settings as SettingsIcon,
-  Sun,
-  Moon,
-  GraduationCap,
-  X
-} from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
-import { api } from '../services/api';
+import React from 'react';
+import { NavLink, Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -21,26 +8,12 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMobile }) => {
-  const { theme, toggleTheme } = useTheme();
-  const [streak, setStreak] = useState<number>(1);
-  const [dueCards, setDueCards] = useState<number>(0);
-
-  useEffect(() => {
-    api.getDashboardStats()
-      .then(stats => {
-        setStreak(stats.current_streak_days || 1);
-        setDueCards(stats.due_flashcards_count || 0);
-      })
-      .catch(() => {});
-  }, []);
-
   const navItems = [
-    { name: 'Dashboard', to: '/', icon: LayoutDashboard },
-    { name: 'My Courses', to: '/courses', icon: BookOpen },
-    { name: 'Create Course', to: '/create', icon: PlusCircle },
-    { name: 'AI Tutor', to: '/tutor', icon: MessageSquare },
-    { name: 'Revision', to: '/revision', icon: Repeat, badge: dueCards > 0 ? dueCards : undefined },
-    { name: 'Settings', to: '/settings', icon: SettingsIcon },
+    { name: 'Dashboard', to: '/' },
+    { name: 'My Courses', to: '/courses' },
+    { name: 'AI Tutor', to: '/tutor' },
+    { name: 'Revision', to: '/revision' },
+    { name: 'Settings', to: '/settings' },
   ];
 
   return (
@@ -49,94 +22,68 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMob
       {mobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-xs lg:hidden transition-opacity"
         />
       )}
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 w-60 flex-shrink-0 border-r border-slate-800/80 bg-[#0E121A] flex flex-col justify-between select-none transition-transform duration-200 ease-in-out ${
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 w-60 flex-shrink-0 border-r border-[#E1DBD0] bg-[#F6F2EA] flex flex-col justify-between select-none transition-transform duration-200 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         <div>
           {/* Brand Header */}
-          <div className="h-14 flex items-center justify-between px-5 border-b border-slate-800/60">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                <GraduationCap className="w-4 h-4" />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-sm tracking-tight text-slate-100">CourseForge</span>
-                <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700/60">
-                  v1.0
-                </span>
-              </div>
-            </div>
+          <div className="pt-10 pb-8 px-8 flex items-center justify-between">
+            <Link
+              to="/"
+              onClick={onCloseMobile}
+              className="font-serif italic text-2xl font-normal text-[#1B1A17] tracking-tight hover:opacity-80 transition-opacity"
+            >
+              CourseForge
+            </Link>
 
             {/* Mobile Close Button */}
             {onCloseMobile && (
               <button
                 onClick={onCloseMobile}
-                className="lg:hidden p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/60"
+                className="lg:hidden p-1 rounded text-[#6B655B] hover:text-[#1B1A17]"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             )}
           </div>
 
-          {/* Clean Streak Indicator */}
-          <div className="px-3.5 py-3">
-            <div className="px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/70 flex items-center justify-between text-xs">
-              <span className="text-slate-400 text-[11px] font-medium">Daily Streak</span>
-              <span className="font-mono text-xs font-semibold text-emerald-400">
-                {streak} {streak === 1 ? 'day' : 'days'}
-              </span>
-            </div>
-          </div>
-
           {/* Navigation Links */}
-          <nav className="px-2 space-y-0.5">
-            {navItems.map(item => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={onCloseMobile}
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                      isActive
-                        ? 'bg-slate-800/90 text-emerald-400 font-semibold'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4 flex-shrink-0" />
-                    <span>{item.name}</span>
-                  </div>
-                  {item.badge !== undefined && (
-                    <span className="px-1.5 py-0.2 text-[10px] font-mono font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      {item.badge}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
+          <nav className="px-8 space-y-4">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={onCloseMobile}
+                className={({ isActive }) =>
+                  `block text-[15px] transition-colors ${
+                    isActive
+                      ? 'text-[#7A2E2A] font-medium'
+                      : 'text-[#1B1A17] hover:text-[#7A2E2A]'
+                  }`
+                }
+              >
+                {item.name}
+              </NavLink>
+            ))}
           </nav>
         </div>
 
-        {/* Bottom Bar: Mode & Theme Toggle */}
-        <div className="p-3 border-t border-slate-800/60 flex items-center justify-between">
-          <span className="text-[11px] font-medium text-slate-500 px-2">Local Workspace</span>
-          <button
-            onClick={toggleTheme}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition"
-            title="Toggle theme"
+        {/* Bottom Bar: New course button */}
+        <div className="p-8">
+          <NavLink
+            to="/create"
+            onClick={onCloseMobile}
+            className="block w-full py-3 px-4 bg-[#1B1A17] text-[#F6F2EA] text-xs font-medium tracking-wider text-center uppercase hover:bg-[#2C2B27] transition-colors rounded-none"
           >
-            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
+            New course
+          </NavLink>
         </div>
       </aside>
     </>
