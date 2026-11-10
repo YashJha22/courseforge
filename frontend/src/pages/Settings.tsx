@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Settings as SettingsIcon,
-  Server,
+  Cpu,
+  Key,
+  Database,
   Download,
   Upload,
   CheckCircle2,
-  AlertCircle,
-  RefreshCw,
-  Cpu,
-  Key,
-  Database
+  AlertCircle
 } from 'lucide-react';
 import { api } from '../services/api';
 import { SettingsResponse } from '../types';
@@ -61,7 +58,7 @@ export const Settings: React.FC = () => {
         whisper_model_size: whisperSize
       });
       setSettings(updated);
-      setStatusMessage({ type: 'success', text: 'Settings saved successfully!' });
+      setStatusMessage({ type: 'success', text: 'Settings saved successfully' });
     } catch (err: any) {
       setStatusMessage({ type: 'error', text: err.message || 'Failed to save settings.' });
     } finally {
@@ -73,14 +70,14 @@ export const Settings: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!window.confirm('Restoring will overwrite current local database records with this backup. Continue?')) {
+    if (!window.confirm('Restoring will overwrite current database records with this backup. Continue?')) {
       return;
     }
 
     setRestoring(true);
     try {
       await api.restoreBackup(file);
-      alert('Database restored successfully! The page will now refresh.');
+      alert('Database restored successfully! The page will now reload.');
       window.location.reload();
     } catch (err: any) {
       alert(err.message || 'Failed to restore database');
@@ -90,20 +87,20 @@ export const Settings: React.FC = () => {
   };
 
   return (
-    <div className="p-8 max-w-4xl mx-auto space-y-8">
+    <div className="p-6 md:p-8 max-w-3xl mx-auto space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-          Settings & Configuration
+      <div className="pb-1 border-b border-slate-800/60">
+        <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-100">
+          Settings
         </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Configure local Ollama, optional API providers, transcription engines, and database backups.
+        <p className="text-xs text-slate-400 mt-0.5">
+          Configure local Ollama, optional API providers, and manage database backups.
         </p>
       </div>
 
       {statusMessage && (
         <div
-          className={`p-4 rounded-xl text-xs flex items-center gap-2.5 ${
+          className={`p-3 rounded-lg text-xs flex items-center gap-2 ${
             statusMessage.type === 'success'
               ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400'
               : 'bg-rose-500/10 border border-rose-500/20 text-rose-400'
@@ -118,34 +115,31 @@ export const Settings: React.FC = () => {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Local AI Engine (Ollama) */}
-        <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
+      <form onSubmit={handleSave} className="space-y-4">
+        {/* Local Ollama Section */}
+        <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
           <div className="flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-base font-bold text-white">Local Ollama Engine</h3>
+            <Cpu className="w-4 h-4 text-emerald-400" />
+            <h3 className="text-xs font-bold text-slate-200">Local Ollama Engine</h3>
           </div>
-          <p className="text-xs text-slate-400">
-            CourseForge is optimized for local inference running on macOS Metal via Ollama.
-          </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Ollama API URL</label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">API Endpoint URL</label>
               <input
                 type="text"
                 value={ollamaUrl}
                 onChange={e => setOllamaUrl(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Default Model</label>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">Default Model</label>
               <select
                 value={selectedModel}
                 onChange={e => setSelectedModel(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
               >
                 {settings?.available_ollama_models.map(m => (
                   <option key={m} value={m}>
@@ -157,96 +151,96 @@ export const Settings: React.FC = () => {
           </div>
         </div>
 
-        {/* Optional OpenAI-Compatible Provider */}
-        <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
+        {/* Optional OpenAI Provider */}
+        <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Key className="w-5 h-5 text-emerald-400" />
-              <h3 className="text-base font-bold text-white">OpenAI-Compatible Provider (Optional)</h3>
+              <Key className="w-4 h-4 text-emerald-400" />
+              <h3 className="text-xs font-bold text-slate-200">OpenAI-Compatible Provider (Optional)</h3>
             </div>
-            <div className="flex items-center gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-md border border-slate-800 text-[11px]">
               <button
                 type="button"
                 onClick={() => setActiveProvider('ollama')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                className={`px-2 py-0.5 rounded font-medium transition ${
                   activeProvider === 'ollama'
-                    ? 'bg-emerald-500 text-slate-950 font-bold'
+                    ? 'bg-slate-800 text-emerald-400 font-semibold'
                     : 'text-slate-400'
                 }`}
               >
-                Use Ollama
+                Ollama
               </button>
               <button
                 type="button"
                 onClick={() => setActiveProvider('openai')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                className={`px-2 py-0.5 rounded font-medium transition ${
                   activeProvider === 'openai'
-                    ? 'bg-emerald-500 text-slate-950 font-bold'
+                    ? 'bg-slate-800 text-emerald-400 font-semibold'
                     : 'text-slate-400'
                 }`}
               >
-                Use OpenAI Provider
+                OpenAI
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">API Base URL</label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">Base URL</label>
               <input
                 type="text"
                 value={openaiBase}
                 onChange={e => setOpenaiBase(e.target.value)}
                 placeholder="https://api.openai.com/v1"
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
               />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">API Key</label>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">API Key</label>
               <input
                 type="password"
                 value={openaiKey}
                 onChange={e => setOpenaiKey(e.target.value)}
                 placeholder="sk-..."
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
               />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Model Name</label>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">Model Name</label>
               <input
                 type="text"
                 value={openaiModel}
                 onChange={e => setOpenaiModel(e.target.value)}
                 placeholder="gpt-4o-mini"
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
               />
             </div>
           </div>
         </div>
 
         {/* Database Backup & Restore */}
-        <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
+        <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
           <div className="flex items-center gap-2">
-            <Database className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-base font-bold text-white">Local Database Management</h3>
+            <Database className="w-4 h-4 text-emerald-400" />
+            <h3 className="text-xs font-bold text-slate-200">Local Database</h3>
           </div>
           <p className="text-xs text-slate-400">
-            All course notes, transcripts, progress, and flashcards reside locally in SQLite.
+            All course materials, transcripts, notes, and SM-2 schedules are stored in your local SQLite database.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <a
               href={api.getBackupUrl()}
               download
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition border border-slate-700"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-750 text-slate-200 font-medium text-xs transition border border-slate-700/80"
             >
-              <Download className="w-4 h-4" />
-              Download Database Backup (.sqlite)
+              <Download className="w-3.5 h-3.5" />
+              Download Backup (.sqlite)
             </a>
 
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition border border-slate-700 cursor-pointer">
-              <Upload className="w-4 h-4" />
-              {restoring ? 'Restoring...' : 'Restore from Backup File'}
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-750 text-slate-200 font-medium text-xs transition border border-slate-700/80 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              {restoring ? 'Restoring...' : 'Restore Backup File'}
               <input
                 type="file"
                 accept=".sqlite,.db,.sqlite3"
@@ -258,12 +252,12 @@ export const Settings: React.FC = () => {
           </div>
         </div>
 
-        {/* Save button */}
-        <div className="flex justify-end pt-2">
+        {/* Submit */}
+        <div className="flex justify-end pt-1">
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-bold text-xs tracking-wide transition shadow"
+            className="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm"
           >
             {saving ? 'Saving...' : 'Save Configuration'}
           </button>
