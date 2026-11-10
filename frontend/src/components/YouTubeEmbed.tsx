@@ -25,7 +25,6 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
   const playerRef = useRef<any>(null);
 
   useEffect(() => {
-    // Load YouTube IFrame API if not already loaded
     if (!window.YT) {
       const tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
@@ -71,7 +70,6 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
     };
   }, [videoId]);
 
-  // Handle external seek requests (e.g. from quiz replay or transcript clicks)
   useEffect(() => {
     if (seekToSeconds !== null && seekToSeconds !== undefined && playerRef.current && playerRef.current.seekTo) {
       playerRef.current.seekTo(seekToSeconds, true);
@@ -80,7 +78,7 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
   }, [seekToSeconds]);
 
   return (
-    <div className="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-lg border border-slate-800">
+    <div className="w-full aspect-video rounded-lg overflow-hidden bg-black/90 border border-slate-800/80 shadow-md">
       <div ref={containerRef} className="w-full h-full" />
     </div>
   );

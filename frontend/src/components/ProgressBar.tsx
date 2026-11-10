@@ -5,6 +5,7 @@ interface ProgressBarProps {
   className?: string;
   barClassName?: string;
   showText?: boolean;
+  size?: 'sm' | 'md';
 }
 
 export const ProgressBar: React.FC<ProgressBarProps> = ({
@@ -12,14 +13,16 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   className = '',
   barClassName = '',
   showText = false,
+  size = 'md',
 }) => {
   const clamped = Math.min(100, Math.max(0, progress));
+  const heightClass = size === 'sm' ? 'h-1.5' : 'h-2';
 
   return (
     <div className={`w-full ${className}`}>
-      <div className="w-full bg-slate-800/80 rounded-full h-2 overflow-hidden">
+      <div className={`w-full bg-slate-800/60 rounded-full ${heightClass} overflow-hidden border border-slate-800/40`}>
         <div
-          className={`bg-gradient-to-r from-emerald-500 to-teal-400 h-2 rounded-full transition-all duration-500 ${barClassName}`}
+          className={`bg-emerald-500 ${heightClass} rounded-full transition-all duration-300 ${barClassName}`}
           style={{ width: `${clamped}%` }}
         />
       </div>
