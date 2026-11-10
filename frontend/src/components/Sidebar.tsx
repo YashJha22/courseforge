@@ -7,15 +7,20 @@ import {
   MessageSquare,
   Repeat,
   Settings as SettingsIcon,
-  Flame,
   Sun,
   Moon,
-  GraduationCap
+  GraduationCap,
+  X
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 
-export const Sidebar: React.FC = () => {
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMobile }) => {
   const { theme, toggleTheme } = useTheme();
   const [streak, setStreak] = useState<number>(1);
   const [dueCards, setDueCards] = useState<number>(0);
@@ -39,83 +44,101 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-64 flex-shrink-0 border-r border-slate-800 bg-[#0E131F] flex flex-col justify-between select-none">
-      <div>
-        {/* Brand Header */}
-        <div className="h-16 flex items-center px-6 border-b border-slate-800/80 gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-            <GraduationCap className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="font-bold text-base tracking-tight text-white flex items-center gap-1.5">
-              CourseForge
-              <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                Local
-              </span>
-            </h1>
-            <p className="text-[11px] text-slate-400">AI Personal Academy</p>
-          </div>
-        </div>
+    <>
+      {/* Mobile Backdrop */}
+      {mobileOpen && (
+        <div
+          onClick={onCloseMobile}
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden transition-opacity"
+        />
+      )}
 
-        {/* Streak Pill */}
-        <div className="px-4 py-3">
-          <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 border border-amber-500/20 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Flame className="w-4 h-4 text-orange-400 fill-orange-400/30 animate-pulse" />
-              <span className="text-xs font-semibold text-slate-200">Daily Streak</span>
+      {/* Sidebar Container */}
+      <aside
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 w-60 flex-shrink-0 border-r border-slate-800/80 bg-[#0E121A] flex flex-col justify-between select-none transition-transform duration-200 ease-in-out ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div>
+          {/* Brand Header */}
+          <div className="h-14 flex items-center justify-between px-5 border-b border-slate-800/60">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <GraduationCap className="w-4 h-4" />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-sm tracking-tight text-slate-100">CourseForge</span>
+                <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700/60">
+                  v1.0
+                </span>
+              </div>
             </div>
-            <span className="text-xs font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">
-              {streak} Days
-            </span>
+
+            {/* Mobile Close Button */}
+            {onCloseMobile && (
+              <button
+                onClick={onCloseMobile}
+                className="lg:hidden p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/60"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
+
+          {/* Clean Streak Indicator */}
+          <div className="px-3.5 py-3">
+            <div className="px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/70 flex items-center justify-between text-xs">
+              <span className="text-slate-400 text-[11px] font-medium">Daily Streak</span>
+              <span className="font-mono text-xs font-semibold text-emerald-400">
+                {streak} {streak === 1 ? 'day' : 'days'}
+              </span>
+            </div>
+          </div>
+
+          {/* Navigation Links */}
+          <nav className="px-2 space-y-0.5">
+            {navItems.map(item => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={onCloseMobile}
+                  className={({ isActive }) =>
+                    `flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'bg-slate-800/90 text-emerald-400 font-semibold'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                    }`
+                  }
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span>{item.name}</span>
+                  </div>
+                  {item.badge !== undefined && (
+                    <span className="px-1.5 py-0.2 text-[10px] font-mono font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      {item.badge}
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Navigation Links */}
-        <nav className="px-3 space-y-1">
-          {navItems.map(item => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                    isActive
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-sm font-semibold'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-                  }`
-                }
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className="w-4 h-4 flex-shrink-0" />
-                  <span>{item.name}</span>
-                </div>
-                {item.badge !== undefined && (
-                  <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500 text-slate-950">
-                    {item.badge}
-                  </span>
-                )}
-              </NavLink>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Bottom Footer & Theme Toggle */}
-      <div className="p-4 border-t border-slate-800/80">
-        <div className="flex items-center justify-between px-2">
-          <div className="text-[11px] text-slate-400 font-medium">
-            Local-First · Single User
-          </div>
+        {/* Bottom Bar: Mode & Theme Toggle */}
+        <div className="p-3 border-t border-slate-800/60 flex items-center justify-between">
+          <span className="text-[11px] font-medium text-slate-500 px-2">Local Workspace</span>
           <button
             onClick={toggleTheme}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition"
             title="Toggle theme"
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 };
