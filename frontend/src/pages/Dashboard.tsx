@@ -6,211 +6,310 @@ import {
   Clock,
   Repeat,
   ArrowRight,
-  Sparkles,
   Play,
-  Flame,
-  Plus
+  Plus,
+  Calendar,
+  Layers,
+  Sparkles,
+  TrendingUp
 } from 'lucide-react';
 import { api } from '../services/api';
-import { CourseResponse, UserStatsResponse } from '../types';
+import { CourseResponse, UserStatsResponse, LearningPlanResponse, LearningPlanDayResponse } from '../types';
 import { ProgressBar } from '../components/ProgressBar';
 
 export const Dashboard: React.FC = () => {
   const [stats, setStats] = useState<UserStatsResponse | null>(null);
   const [courses, setCourses] = useState<CourseResponse[]>([]);
+  const [activePlan, setActivePlan] = useState<LearningPlanResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     Promise.all([api.getDashboardStats(), api.getCourses()])
-      .then(([statsData, coursesData]) => {
+      .then(async ([statsData, coursesData]) => {
         setStats(statsData);
         setCourses(coursesData);
+
+        // Fetch today's plan from the most recent active course if available
+        if (coursesData.length > 0) {
+          try {
+            const planData = await api.getRoadmap(coursesData[0].id);
+            setActivePlan(planData);
+          } catch (_) {}
+        }
       })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
 
   const activeCourse = courses.length > 0 ? courses[0] : null;
+  const todayDay: LearningPlanDayResponse | undefined = activePlan?.days?.find(d => d.day_number === 1) || activePlan?.days?.[0];
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1 border-b border-slate-800/60">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            Welcome to CourseForge
-            <span className="text-sm font-normal text-slate-400">· Personal Academy</span>
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-100">
+            Welcome back
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Turn unstructured YouTube bootcamps and lectures into structured courses you finish.
+          <p className="text-xs text-slate-400 mt-0.5">
+            Your personal learning workspace for YouTube courses and structured mastery.
           </p>
         </div>
         <Link
           to="/create"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs tracking-wide transition shadow-lg shadow-emerald-500/20 w-fit"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm w-fit"
         >
-          <Plus className="w-4 h-4" />
-          Create New Course
+          <Plus className="w-3.5 h-3.5" />
+          Create Course
         </Link>
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-[#111827] border border-slate-800/80 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-400">Active Courses</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats?.total_courses || 0}</p>
+      {/* Compact Statistics Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="p-3.5 rounded-xl bg-[#121721] border border-slate-800/80 flex items-center justify-between">
+          <div className="space-y-0.5">
+            <span className="text-[11px] font-medium text-slate-400">Active Courses</span>
+            <p className="text-lg font-bold text-slate-100 font-mono">{stats?.total_courses || 0}</p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-            <BookOpen className="w-5 h-5" />
-          </div>
+          <BookOpen className="w-4 h-4 text-emerald-400 opacity-80" />
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#111827] border border-slate-800/80 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-400">Lessons Completed</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats?.total_lessons_completed || 0}</p>
+        <div className="p-3.5 rounded-xl bg-[#121721] border border-slate-800/80 flex items-center justify-between">
+          <div className="space-y-0.5">
+            <span className="text-[11px] font-medium text-slate-400">Lessons Completed</span>
+            <p className="text-lg font-bold text-slate-100 font-mono">{stats?.total_lessons_completed || 0}</p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
+          <CheckCircle2 className="w-4 h-4 text-teal-400 opacity-80" />
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#111827] border border-slate-800/80 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-400">Study Time</p>
-            <p className="text-2xl font-bold text-white mt-1">
+        <div className="p-3.5 rounded-xl bg-[#121721] border border-slate-800/80 flex items-center justify-between">
+          <div className="space-y-0.5">
+            <span className="text-[11px] font-medium text-slate-400">Study Time</span>
+            <p className="text-lg font-bold text-slate-100 font-mono">
               {Math.floor((stats?.total_study_minutes || 0) / 60)}h {(stats?.total_study_minutes || 0) % 60}m
             </p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-            <Clock className="w-5 h-5" />
-          </div>
+          <Clock className="w-4 h-4 text-blue-400 opacity-80" />
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#111827] border border-slate-800/80 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-400">Flashcards Due</p>
-            <p className="text-2xl font-bold text-white mt-1">{stats?.due_flashcards_count || 0}</p>
+        <div className="p-3.5 rounded-xl bg-[#121721] border border-slate-800/80 flex items-center justify-between">
+          <div className="space-y-0.5">
+            <span className="text-[11px] font-medium text-slate-400">Flashcards Due</span>
+            <p className="text-lg font-bold text-slate-100 font-mono">{stats?.due_flashcards_count || 0}</p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-            <Repeat className="w-5 h-5" />
-          </div>
+          <Repeat className="w-4 h-4 text-amber-400 opacity-80" />
         </div>
       </div>
 
-      {/* Continue Learning Spotlight */}
-      {activeCourse ? (
-        <div className="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-[#111827] to-[#111827] border border-emerald-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              Pick Up Where You Left Off
-            </div>
-            <h2 className="text-xl font-bold text-white leading-tight">
-              {activeCourse.title}
-            </h2>
-            <p className="text-xs text-slate-400 line-clamp-1">
-              {activeCourse.channel_name} · {activeCourse.total_modules} Modules · {activeCourse.total_lessons} Lessons
-            </p>
-            <div className="w-full max-w-md pt-1">
-              <ProgressBar progress={activeCourse.completion_percentage} showText />
-            </div>
-          </div>
-          <Link
-            to={`/courses/${activeCourse.id}`}
-            className="flex-shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs tracking-wide transition shadow-lg shadow-emerald-500/25"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            Resume Course
-          </Link>
-        </div>
-      ) : (
-        <div className="p-8 rounded-2xl bg-[#111827] border border-slate-800 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mx-auto">
-            <BookOpen className="w-6 h-6" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-base font-semibold text-white">No courses created yet</h3>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              Paste a YouTube video or playlist URL to generate your first complete structured course.
-            </p>
-          </div>
-          <Link
-            to="/create"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs transition"
-          >
-            <Plus className="w-4 h-4" />
-            Create Your First Course
-          </Link>
-        </div>
-      )}
+      {/* Main Content: Balanced Two-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column (7 cols): Continue Learning & Recent Courses */}
+        <div className="lg:col-span-7 space-y-6">
+          {activeCourse ? (
+            /* Continue Learning Card */
+            <div className="p-5 rounded-xl bg-[#121721] border border-slate-800/80 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                  <Play className="w-3 h-3 fill-current" />
+                  Continue Learning
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">
+                  {activeCourse.completion_percentage}% done
+                </span>
+              </div>
 
-      {/* Grid: Courses Overview & Due Flashcards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Active Courses List */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-white">Your Courses</h3>
-            <Link to="/courses" className="text-xs text-emerald-400 hover:underline flex items-center gap-1 font-medium">
-              View all ({courses.length}) <ArrowRight className="w-3.5 h-3.5" />
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-slate-100 line-clamp-1">
+                  {activeCourse.title}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {activeCourse.channel_name} · {activeCourse.total_modules} Modules · {activeCourse.total_lessons} Lessons
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <ProgressBar progress={activeCourse.completion_percentage} size="sm" />
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-slate-400">
+                    {activeCourse.completed_lessons} of {activeCourse.total_lessons} lessons completed
+                  </span>
+                  <Link
+                    to={`/courses/${activeCourse.id}`}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs transition"
+                  >
+                    Resume Course
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Compact Empty State (as requested: not occupying half the screen) */
+            <div className="p-6 rounded-xl bg-[#121721] border border-slate-800/80 flex flex-col sm:flex-row items-center gap-5">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 flex-shrink-0">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 text-center sm:text-left flex-1 min-w-0">
+                <h3 className="text-sm font-semibold text-slate-100">No courses created yet</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Import any YouTube lecture or multi-hour playlist. CourseForge converts it into bite-sized lessons, notes, and a paced roadmap.
+                </p>
+              </div>
+              <Link
+                to="/create"
+                className="flex-shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs transition shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Import Video
+              </Link>
+            </div>
+          )}
+
+          {/* Recent Courses Section */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Recent Courses
+              </h2>
+              {courses.length > 0 && (
+                <Link to="/courses" className="text-xs text-emerald-400 hover:underline flex items-center gap-1 font-medium">
+                  View all ({courses.length}) <ArrowRight className="w-3 h-3" />
+                </Link>
+              )}
+            </div>
+
+            {courses.length > 0 ? (
+              <div className="space-y-2">
+                {courses.slice(0, 4).map(course => (
+                  <Link
+                    key={course.id}
+                    to={`/courses/${course.id}`}
+                    className="p-3 rounded-xl bg-[#121721] hover:bg-slate-800/50 border border-slate-800/80 transition flex items-center justify-between gap-3 group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden border border-slate-700/50">
+                        {course.thumbnail_url ? (
+                          <img src={course.thumbnail_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-500 text-[10px]">YT</div>
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <h4 className="text-xs font-semibold text-slate-200 group-hover:text-emerald-400 transition truncate">
+                          {course.title}
+                        </h4>
+                        <p className="text-[11px] text-slate-400">
+                          {course.channel_name} · {course.completed_lessons}/{course.total_lessons} done
+                        </p>
+                      </div>
+                    </div>
+                    <div className="w-20 flex-shrink-0 hidden sm:block">
+                      <ProgressBar progress={course.completion_percentage} size="sm" />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-[#121721]/50 border border-slate-800/60 text-center text-xs text-slate-500">
+                Your course library will appear here once created.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column (5 cols): Today's Learning Plan, Revision, Progress */}
+        <div className="lg:col-span-5 space-y-4">
+          {/* Today's Learning Plan Card */}
+          <div className="p-4 rounded-xl bg-[#121721] border border-slate-800/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                Today's Learning Plan
+              </span>
+              {activePlan && (
+                <span className="text-[10px] font-mono text-slate-400">
+                  ~{todayDay?.estimated_minutes || 0}m scheduled
+                </span>
+              )}
+            </div>
+
+            {todayDay && todayDay.lessons && todayDay.lessons.length > 0 ? (
+              <div className="space-y-1.5">
+                {todayDay.lessons.slice(0, 3).map((les, idx) => (
+                  <Link
+                    key={les.id}
+                    to={`/courses/${activeCourse?.id}/lessons/${les.id}`}
+                    className="p-2.5 rounded-lg bg-slate-900/60 hover:bg-slate-800/50 border border-slate-800/60 flex items-center justify-between text-xs transition group"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-4 font-mono text-[10px] text-slate-500">#{les.order_index}</span>
+                      <span className="text-slate-300 font-medium truncate group-hover:text-emerald-400">
+                        {les.title}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[10px] text-slate-400 flex-shrink-0">
+                      {les.estimated_minutes}m
+                    </span>
+                  </Link>
+                ))}
+                {todayDay.lessons.length > 3 && (
+                  <p className="text-[10px] text-slate-500 text-center pt-1">
+                    +{todayDay.lessons.length - 3} more lessons scheduled for today
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="p-3 rounded-lg bg-slate-900/40 border border-slate-800/40 text-center text-xs text-slate-400">
+                {activeCourse ? 'Today\'s quota is complete or all lessons finished!' : 'Create a course to generate a daily roadmap.'}
+              </div>
+            )}
+          </div>
+
+          {/* Daily Revision Card */}
+          <div className="p-4 rounded-xl bg-[#121721] border border-slate-800/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <Repeat className="w-3.5 h-3.5 text-amber-400" />
+                Spaced Revision
+              </span>
+              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                {stats?.due_flashcards_count || 0} due
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              SuperMemo-2 interval algorithm. Review concepts right before memory decay occurs.
+            </p>
+            <Link
+              to="/revision"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-750 text-slate-200 font-medium text-xs border border-slate-700/80 transition"
+            >
+              Start Revision Queue
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
             </Link>
           </div>
 
-          <div className="space-y-3">
-            {courses.slice(0, 3).map(course => (
-              <Link
-                key={course.id}
-                to={`/courses/${course.id}`}
-                className="p-4 rounded-xl bg-[#111827] hover:bg-slate-800/60 border border-slate-800 transition flex items-center justify-between gap-4 block group"
-              >
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-14 h-14 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden border border-slate-700/60">
-                    {course.thumbnail_url ? (
-                      <img src={course.thumbnail_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">YT</div>
-                    )}
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <h4 className="text-sm font-semibold text-slate-200 group-hover:text-emerald-400 transition truncate">
-                      {course.title}
-                    </h4>
-                    <p className="text-xs text-slate-400">
-                      {course.channel_name} · {course.completed_lessons} of {course.total_lessons} completed
-                    </p>
-                  </div>
-                </div>
-                <div className="w-28 flex-shrink-0 hidden sm:block">
-                  <ProgressBar progress={course.completion_percentage} showText />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        {/* Spaced Repetition Due Card Widget */}
-        <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4 flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-              <Repeat className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-bold text-white">Daily Spaced Revision</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              SuperMemo-2 schedule. Review core concepts at the exact moment before you forget them.
-            </p>
-            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-center">
-              <span className="text-3xl font-extrabold text-white">{stats?.due_flashcards_count || 0}</span>
-              <p className="text-[11px] text-slate-400 font-medium uppercase tracking-wider mt-0.5">Cards due today</p>
+          {/* Learning Progress Summary */}
+          <div className="p-4 rounded-xl bg-[#121721] border border-slate-800/80 space-y-2.5">
+            <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-teal-400" />
+              Learning Retention
+            </span>
+            <div className="space-y-1 text-xs text-slate-400">
+              <div className="flex justify-between">
+                <span>Completed Courses</span>
+                <span className="font-mono text-slate-200">{stats?.completed_courses || 0}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Cards Reviewed</span>
+                <span className="font-mono text-slate-200">{stats?.total_flashcards_reviewed || 0}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Study Streak</span>
+                <span className="font-mono text-emerald-400">{stats?.current_streak_days || 1} days</span>
+              </div>
             </div>
           </div>
-          <Link
-            to="/revision"
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition border border-slate-700"
-          >
-            Start Revision
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
       </div>
     </div>
