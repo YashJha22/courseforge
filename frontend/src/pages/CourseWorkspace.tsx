@@ -1,17 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
-  BookOpen,
-  Clock,
-  Layers,
-  Sparkles,
-  ChevronRight,
   CheckCircle2,
   Calendar,
   Play,
-  HelpCircle,
-  ArrowRight,
-  Flame,
+  Layers,
+  Sparkles,
   Award
 } from 'lucide-react';
 import { api } from '../services/api';
@@ -25,7 +19,7 @@ export const CourseWorkspace: React.FC = () => {
   const [course, setCourse] = useState<CourseDetailResponse | null>(null);
   const [roadmap, setRoadmap] = useState<LearningPlanResponse | null>(null);
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
-  const [activeTab, setActiveTab] = useState<'plan' | 'syllabus'>('plan');
+  const [activeTab, setActiveTab] = useState<'plan' | 'syllabus'>('syllabus');
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -38,6 +32,11 @@ export const CourseWorkspace: React.FC = () => {
       .then(([courseData, roadmapData]) => {
         setCourse(courseData);
         setRoadmap(roadmapData);
+        if (roadmapData && roadmapData.days && roadmapData.days.length > 0) {
+          setActiveTab('plan');
+        } else {
+          setActiveTab('syllabus');
+        }
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -45,15 +44,15 @@ export const CourseWorkspace: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="p-12 text-center text-slate-400">
-        <p className="text-xs">Loading course workspace...</p>
+      <div className="p-8 text-center text-slate-400 text-xs">
+        Loading course workspace...
       </div>
     );
   }
 
   if (!course) {
     return (
-      <div className="p-12 text-center text-slate-400">
+      <div className="p-8 text-center text-slate-400">
         <p className="text-sm">Course not found.</p>
         <Link to="/courses" className="text-xs text-emerald-400 hover:underline mt-2 inline-block">
           Back to Courses
@@ -66,52 +65,52 @@ export const CourseWorkspace: React.FC = () => {
   const minutes = Math.floor((course.total_duration_seconds % 3600) / 60);
   const durationStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 
-  const selectedDay = roadmap?.days.find(d => d.day_number === selectedDayNumber);
+  const selectedDay = roadmap?.days?.find(d => d.day_number === selectedDayNumber) || roadmap?.days?.[0];
 
   return (
-    <div className="p-8 max-w-6xl mx-auto space-y-8">
-      {/* Course Header Banner */}
-      <div className="p-6 md:p-8 rounded-3xl bg-[#111827] border border-slate-800 space-y-6 shadow-xl relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
-          <div className="space-y-3 max-w-3xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+    <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-5">
+      {/* Course Header Overview */}
+      <div className="p-5 md:p-6 rounded-xl bg-[#121721] border border-slate-800 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
                 {course.difficulty_level}
               </span>
-              <span className="text-xs text-slate-400 font-medium">
+              <span className="text-[11px] text-slate-400 font-medium">
                 {course.channel_name} · {durationStr} · {course.total_lessons} Lessons
               </span>
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-tight">
+            <h1 className="text-lg md:text-xl font-bold text-slate-100 tracking-tight">
               {course.title}
             </h1>
             {course.description && (
-              <p className="text-xs md:text-sm text-slate-400 line-clamp-2 leading-relaxed">
+              <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
                 {course.description}
               </p>
             )}
           </div>
 
-          <div className="w-full md:w-56 p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2 flex-shrink-0">
-            <div className="flex justify-between items-center text-xs font-semibold text-slate-300">
+          <div className="w-full sm:w-48 p-3 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1.5 flex-shrink-0">
+            <div className="flex justify-between items-center text-[11px] font-semibold text-slate-300">
               <span>Overall Progress</span>
-              <span className="text-emerald-400">{course.completion_percentage}%</span>
+              <span className="font-mono text-emerald-400">{course.completion_percentage}%</span>
             </div>
-            <ProgressBar progress={course.completion_percentage} />
-            <p className="text-[11px] text-slate-400 text-center">
+            <ProgressBar progress={course.completion_percentage} size="sm" />
+            <p className="text-[10px] text-slate-400 text-center">
               {course.completed_lessons} of {course.total_lessons} lessons done
             </p>
           </div>
         </div>
 
-        {/* Learning Objectives Preview */}
+        {/* Objectives */}
         {course.learning_objectives.length > 0 && (
-          <div className="pt-4 border-t border-slate-800/80">
-            <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+          <div className="pt-3 border-t border-slate-800/60">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-emerald-400" />
-              What You Will Master
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-400">
+              Learning Objectives
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
               {course.learning_objectives.slice(0, 4).map((obj, i) => (
                 <div key={i} className="flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 mt-0.5" />
@@ -123,167 +122,168 @@ export const CourseWorkspace: React.FC = () => {
         )}
       </div>
 
-      {/* Placement Test CTA Banner (Inspired by CourseIt) */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-950/30 via-slate-900/60 to-slate-900/60 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white">Already familiar with parts of this?</h3>
-          </div>
-          <p className="text-xs text-slate-400">
-            A 2-minute diagnostic placement test evaluates what you already know and skips those lessons from your daily plan.
+      {/* Placement Test Callout Banner */}
+      <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+            Already familiar with parts of this?
+          </span>
+          <p className="text-[11px] text-slate-400">
+            A 2-minute diagnostic test calculates what you already know and skips those lessons from your schedule.
           </p>
         </div>
         <Link
           to={`/courses/${course.id}/placement`}
-          className="flex-shrink-0 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs tracking-wide transition shadow"
+          className="flex-shrink-0 px-3 py-1.5 rounded-md bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs transition"
         >
           Take Placement Test
         </Link>
       </div>
 
-      {/* View Switcher: The Plan vs Full Syllabus */}
-      <div className="flex items-center gap-4 border-b border-slate-800 pb-3">
+      {/* Plan vs Syllabus Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
         <button
           onClick={() => setActiveTab('plan')}
-          className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider pb-1 transition ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
             activeTab === 'plan'
-              ? 'text-emerald-400 border-b-2 border-emerald-400'
+              ? 'bg-slate-800 text-emerald-400'
               : 'text-slate-400 hover:text-white'
           }`}
         >
-          <Calendar className="w-4 h-4" />
-          The Plan ({roadmap?.total_days || 1} Days at {roadmap?.daily_minutes || 60}m/day)
+          <Calendar className="w-3.5 h-3.5" />
+          The Plan {roadmap ? `(${roadmap.total_days} Days @ ${roadmap.daily_minutes}m)` : ''}
         </button>
         <button
           onClick={() => setActiveTab('syllabus')}
-          className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider pb-1 transition ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
             activeTab === 'syllabus'
-              ? 'text-emerald-400 border-b-2 border-emerald-400'
+              ? 'bg-slate-800 text-emerald-400'
               : 'text-slate-400 hover:text-white'
           }`}
         >
-          <Layers className="w-4 h-4" />
+          <Layers className="w-3.5 h-3.5" />
           Full Syllabus ({course.total_modules} Modules)
         </button>
       </div>
 
-      {/* TAB 1: PACED DAILY ROADMAP */}
-      {activeTab === 'plan' && roadmap && (
-        <div className="space-y-6">
-          {/* Day Selector Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2">
-            {roadmap.days.map(d => (
-              <button
-                key={d.day_number}
-                onClick={() => setSelectedDayNumber(d.day_number)}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold flex-shrink-0 transition border ${
-                  selectedDayNumber === d.day_number
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold shadow'
-                    : 'bg-[#111827] text-slate-400 border-slate-800 hover:text-white'
-                }`}
-              >
-                Day {d.day_number} {d.day_number === 1 ? '(Today)' : ''}
-              </button>
-            ))}
-          </div>
+      {/* Plan View */}
+      {activeTab === 'plan' && (
+        roadmap && roadmap.days && roadmap.days.length > 0 ? (
+          <div className="space-y-4">
+            {/* Day Selector */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {roadmap.days.map(d => (
+                <button
+                  key={d.day_number}
+                  onClick={() => setSelectedDayNumber(d.day_number)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-mono font-medium flex-shrink-0 transition ${
+                    selectedDayNumber === d.day_number
+                      ? 'bg-emerald-500 text-slate-950 font-semibold'
+                      : 'bg-[#121721] text-slate-400 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  Day {d.day_number} {d.day_number === 1 ? '(Today)' : ''}
+                </button>
+              ))}
+            </div>
 
-          {/* Day Schedule Panel */}
-          {selectedDay && (
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-bold text-white">
+            {/* Selected Day Schedule */}
+            {selectedDay && (
+              <div className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-800/60">
+                  <h3 className="text-xs font-bold text-slate-200">
                     Day {selectedDay.day_number} · {selectedDay.lessons.length} Lessons
                   </h3>
-                  <p className="text-xs text-slate-400">
-                    Estimated commitment: ~{selectedDay.estimated_minutes} minutes
-                  </p>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    ~{selectedDay.estimated_minutes} min
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {selectedDay.lessons.map(les => (
+                    <Link
+                      key={les.id}
+                      to={`/courses/${course.id}/lessons/${les.id}`}
+                      className={`p-3 rounded-lg border transition flex items-center justify-between gap-3 text-xs group ${
+                        les.is_completed
+                          ? 'bg-slate-900/40 border-slate-800/60 text-slate-400'
+                          : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono font-bold ${
+                            les.is_completed
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'bg-slate-800 text-slate-400 group-hover:text-emerald-400'
+                          }`}
+                        >
+                          {les.is_completed ? <CheckCircle2 className="w-3.5 h-3.5" /> : les.order_index}
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-slate-200 group-hover:text-emerald-400 transition truncate block">
+                            {les.title}
+                          </span>
+                          <span className="text-[11px] text-slate-400 line-clamp-1">{les.summary}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {les.estimated_minutes}m
+                        </span>
+                        <Play className="w-3 h-3 text-slate-400 group-hover:text-emerald-400" />
+                      </div>
+                    </Link>
+                  ))}
                 </div>
               </div>
-
-              <div className="space-y-3 pt-2">
-                {selectedDay.lessons.map(les => (
-                  <Link
-                    key={les.id}
-                    to={`/courses/${course.id}/lessons/${les.id}`}
-                    className={`p-4 rounded-xl border transition flex items-center justify-between gap-4 block group ${
-                      les.is_completed
-                        ? 'bg-emerald-950/10 border-emerald-500/20 text-slate-300'
-                        : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 text-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div
-                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
-                          les.is_completed
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'bg-slate-800 text-slate-400 group-hover:text-emerald-400'
-                        }`}
-                      >
-                        {les.is_completed ? <CheckCircle2 className="w-4 h-4" /> : les.order_index}
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-white group-hover:text-emerald-400 transition truncate">
-                          {les.title}
-                        </h4>
-                        <p className="text-[11px] text-slate-400 line-clamp-1">{les.summary}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 flex-shrink-0">
-                      <span className="text-[11px] font-mono text-slate-400">
-                        {les.estimated_minutes}m
-                      </span>
-                      <Play className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-400 transition" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        ) : (
+          <div className="p-6 rounded-xl bg-[#121721] border border-slate-800 text-center space-y-2">
+            <Calendar className="w-6 h-6 text-slate-500 mx-auto" />
+            <p className="text-xs text-slate-400">Switch to the Full Syllabus tab to start learning lessons.</p>
+          </div>
+        )
       )}
 
-      {/* TAB 2: FULL MODULE SYLLABUS */}
+      {/* Syllabus View */}
       {activeTab === 'syllabus' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {course.modules.map(mod => (
-            <div key={mod.id} className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
+            <div key={mod.id} className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                  <span className="text-[10px] font-mono font-semibold text-emerald-400 uppercase">
                     Module {mod.order_index}
                   </span>
-                  <h3 className="text-base font-bold text-white mt-0.5">{mod.title}</h3>
-                  {mod.description && <p className="text-xs text-slate-400 mt-1">{mod.description}</p>}
+                  <h3 className="text-sm font-bold text-slate-100">{mod.title}</h3>
                 </div>
-                <span className="text-xs font-mono text-slate-400">{mod.estimated_minutes}m total</span>
+                <span className="text-[11px] font-mono text-slate-400">{mod.estimated_minutes}m total</span>
               </div>
 
-              <div className="space-y-2 pt-2">
+              <div className="space-y-1.5 pt-1">
                 {mod.lessons.map(les => (
                   <Link
                     key={les.id}
                     to={`/courses/${course.id}/lessons/${les.id}`}
-                    className="p-3.5 rounded-xl bg-slate-900/60 hover:bg-slate-800/60 border border-slate-800/80 transition flex items-center justify-between gap-4 block group"
+                    className="p-2.5 rounded-lg bg-slate-900/60 hover:bg-slate-800/60 border border-slate-800/60 flex items-center justify-between text-xs transition group"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-xs font-mono text-slate-500 w-5">#{les.order_index}</span>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-semibold text-slate-200 group-hover:text-emerald-400 transition truncate">
-                          {les.title}
-                        </h4>
-                        <p className="text-[11px] text-slate-400 line-clamp-1">{les.summary}</p>
-                      </div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="font-mono text-[10px] text-slate-500 w-4">#{les.order_index}</span>
+                      <span className="font-medium text-slate-200 group-hover:text-emerald-400 truncate">
+                        {les.title}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-3 flex-shrink-0">
+                    <div className="flex items-center gap-2 flex-shrink-0">
                       {les.is_completed && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                          Completed
+                        <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          Done
                         </span>
                       )}
-                      <span className="text-xs font-mono text-slate-400">{les.estimated_minutes}m</span>
+                      <span className="font-mono text-[10px] text-slate-400">{les.estimated_minutes}m</span>
                     </div>
                   </Link>
                 ))}

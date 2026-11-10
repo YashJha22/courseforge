@@ -3,16 +3,10 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   ArrowLeft,
-  CheckCircle2,
-  AlertCircle,
-  Check,
-  RotateCcw,
-  Layers,
-  ArrowRight
+  Check
 } from 'lucide-react';
 import { api } from '../services/api';
 import { QuizResponse, PlacementResultResponse, CourseDetailResponse } from '../types';
-import { ProgressBar } from '../components/ProgressBar';
 
 export const PlacementTest: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -43,7 +37,7 @@ export const PlacementTest: React.FC = () => {
   }, [courseId]);
 
   if (loading) {
-    return <div className="p-12 text-center text-slate-400 text-xs">Loading placement test...</div>;
+    return <div className="p-8 text-center text-slate-400 text-xs">Loading placement test...</div>;
   }
 
   const handleSubmit = async () => {
@@ -72,37 +66,37 @@ export const PlacementTest: React.FC = () => {
   };
 
   return (
-    <div className="p-8 max-w-4xl mx-auto space-y-8">
+    <div className="p-6 md:p-8 max-w-3xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3 pb-1 border-b border-slate-800/60">
         <Link
           to={`/courses/${courseId}`}
-          className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+          className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-4 h-4" />
         </Link>
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-            Adaptive Pre-Assessment
+          <span className="text-[10px] font-mono text-emerald-400 uppercase font-semibold">
+            Diagnostic Assessment
           </span>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-xl font-bold tracking-tight text-slate-100">
             Placement Test: {course?.title}
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Answer these diagnostic questions. We'll skip lessons you already understand to save you hours.
+            Answer these questions to evaluate existing mastery and skip lessons you already understand.
           </p>
         </div>
       </div>
 
       {!result ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {placementQuiz?.questions.map((q, idx) => (
-            <div key={q.id} className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
-              <span className="text-xs font-mono text-slate-400">Question {idx + 1} of {placementQuiz.questions.length}</span>
-              <h3 className="text-sm font-semibold text-white leading-relaxed">
+            <div key={q.id} className="p-4 rounded-xl bg-[#121721] border border-slate-800 space-y-3">
+              <span className="text-[11px] font-mono text-slate-400">Question {idx + 1} of {placementQuiz.questions.length}</span>
+              <h3 className="text-xs font-semibold text-slate-100 leading-snug">
                 {q.question_text}
               </h3>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {q.options.map((opt, optIdx) => {
                   const isSelected = answers[q.id] === optIdx;
                   return (
@@ -110,14 +104,14 @@ export const PlacementTest: React.FC = () => {
                       key={optIdx}
                       type="button"
                       onClick={() => setAnswers({ ...answers, [q.id]: optIdx })}
-                      className={`w-full p-3.5 rounded-xl border text-xs font-medium text-left transition flex items-center justify-between ${
+                      className={`w-full p-2.5 rounded-lg border text-xs font-medium text-left transition flex items-center justify-between ${
                         isSelected
                           ? 'bg-emerald-500/10 border-emerald-500 text-emerald-300'
                           : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
                       }`}
                     >
                       <span>{opt}</span>
-                      {isSelected && <Check className="w-4 h-4 text-emerald-400" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400" />}
                     </button>
                   );
                 })}
@@ -125,44 +119,35 @@ export const PlacementTest: React.FC = () => {
             </div>
           ))}
 
-          <div className="flex justify-end pt-4">
+          <div className="flex justify-end pt-2">
             <button
               onClick={handleSubmit}
               disabled={submitting || Object.keys(answers).length === 0}
-              className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-bold text-xs tracking-wide transition shadow"
+              className="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm"
             >
-              {submitting ? 'Evaluating Knowledge...' : 'Calculate My Personalized Plan'}
+              {submitting ? 'Evaluating...' : 'Calculate My Plan'}
             </button>
           </div>
         </div>
       ) : (
-        /* Results Card */
-        <div className="space-y-6 animate-in fade-in duration-300">
-          <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white">Placement Diagnostic Results</h3>
-                <p className="text-xs text-slate-400">
-                  Overall diagnostic score: {result.overall_score_percentage}%
-                </p>
-              </div>
+        <div className="space-y-5 animate-in fade-in duration-200">
+          <div className="p-5 rounded-xl bg-[#121721] border border-slate-800 space-y-2">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-4 h-4 text-emerald-400" />
+              <h3 className="text-sm font-bold text-slate-100">Diagnostic Results</h3>
             </div>
-
             <p className="text-xs text-slate-300 leading-relaxed">
-              Based on your answers, you've demonstrated strong mastery in{' '}
-              <strong className="text-emerald-400">{result.strong_modules.length} module(s)</strong>.
-              We recommend skipping {result.recommended_skip_lesson_ids.length} lessons from your schedule.
+              Overall diagnostic score: <strong className="font-mono text-emerald-400">{result.overall_score_percentage}%</strong>.
+              You demonstrated mastery in {result.strong_modules.length} module(s).
+              We recommend skipping {result.recommended_skip_lesson_ids.length} lessons from your roadmap.
             </p>
           </div>
 
-          {/* Module-by-Module Breakdown */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Module Diagnostic Breakdown
-            </h4>
+          {/* Module Breakdown */}
+          <div className="space-y-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+              Module Performance
+            </span>
             {course?.modules.map(mod => {
               const score = result.module_scores[mod.id] ?? 0;
               const isStrong = result.strong_modules.includes(mod.id);
@@ -170,20 +155,20 @@ export const PlacementTest: React.FC = () => {
               return (
                 <div
                   key={mod.id}
-                  className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
+                  className={`p-3 rounded-lg border flex items-center justify-between gap-3 text-xs ${
                     isStrong
                       ? 'bg-emerald-950/20 border-emerald-500/30 text-emerald-200'
-                      : 'bg-[#111827] border-slate-800 text-slate-300'
+                      : 'bg-[#121721] border-slate-800 text-slate-300'
                   }`}
                 >
                   <div>
-                    <h5 className="text-xs font-bold text-white">{mod.title}</h5>
-                    <p className="text-[11px] text-slate-400">{mod.lessons.length} Lessons</p>
+                    <h5 className="font-semibold text-slate-100">{mod.title}</h5>
+                    <p className="text-[10px] text-slate-400">{mod.lessons.length} Lessons</p>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-xs font-mono font-bold">{score}% score</span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-[11px] font-bold">{score}%</span>
                     <span
-                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                      className={`text-[9px] font-semibold uppercase px-1.5 py-0.2 rounded ${
                         isStrong
                           ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                           : 'bg-slate-800 text-slate-400'
@@ -197,16 +182,16 @@ export const PlacementTest: React.FC = () => {
             })}
           </div>
 
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               onClick={() => setResult(null)}
-              className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs"
+              className="px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold text-xs"
             >
-              Retake Test
+              Retake
             </button>
             <button
               onClick={handleApplySkips}
-              className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs tracking-wide shadow"
+              className="px-5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs tracking-wide transition shadow-sm"
             >
               Apply Recommended Plan
             </button>
