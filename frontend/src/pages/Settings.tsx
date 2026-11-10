@@ -177,7 +177,7 @@ export const Settings: React.FC = () => {
                 type="password"
                 value={openaiKey}
                 onChange={e => setOpenaiKey(e.target.value)}
-                placeholder="sk-..."
+                placeholder={settings?.has_openai_key ? "Configured (••••••••)" : "sk-..."}
                 className="w-full bg-[#EFE9DD] border border-[#E1DBD0] p-2.5 text-xs text-[#1B1A17] focus:outline-none font-mono"
               />
             </div>

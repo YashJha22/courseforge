@@ -60,8 +60,24 @@ export const LessonWorkspace: React.FC = () => {
     try {
       const res = await api.toggleLessonComplete(lesson.id);
       setLesson(prev => prev ? { ...prev, is_completed: res.is_completed } : null);
+      if (res.is_completed) {
+        const totalSec = lesson.video_end_seconds && lesson.video_end_seconds > lesson.video_start_seconds
+          ? lesson.video_end_seconds - lesson.video_start_seconds
+          : (lesson.estimated_minutes * 60 || 600);
+        localStorage.setItem(`courseforge_playback_${lesson.id}`, String(totalSec));
+      } else {
+        localStorage.removeItem(`courseforge_playback_${lesson.id}`);
+      }
     } catch (err: any) {
       alert(err.message || 'Failed to update lesson status');
+    }
+  };
+
+  const handleTimeUpdate = (currentTime: number) => {
+    if (lesson && !lesson.is_completed && currentTime > 0) {
+      const offset = lesson.video_start_seconds || 0;
+      const lessonPlayedSec = Math.max(0, currentTime - offset);
+      localStorage.setItem(`courseforge_playback_${lesson.id}`, String(lessonPlayedSec));
     }
   };
 
@@ -119,7 +135,7 @@ export const LessonWorkspace: React.FC = () => {
           <span>/</span>
           <Link to={`/courses/${courseId}`} className="hover:text-[#1B1A17]">{lesson.course_title}</Link>
           <span>/</span>
-          <span>Module {moduleRoman}</span>
+          <span>{lesson.module_title || `Module ${lesson.module_id}`}</span>
         </div>
 
         <div className="flex items-center gap-4 text-xs text-[#6B655B]">
@@ -145,6 +161,7 @@ export const LessonWorkspace: React.FC = () => {
                 startSeconds={lesson.video_start_seconds}
                 endSeconds={lesson.video_end_seconds}
                 seekToSeconds={seekTimestamp}
+                onTimeUpdate={handleTimeUpdate}
               />
             </div>
           ) : (
@@ -222,13 +239,13 @@ export const LessonWorkspace: React.FC = () => {
                   </ReactMarkdown>
                 </div>
               ) : (
-                <p className="font-serif text-[17px] text-[#262522] leading-relaxed">
-                  Most endpoints need the same few things: a database session, the current user, a set of pagination parameters. FastAPI lets you declare these once and receive them wherever they are needed.
+                <p className="font-serif text-[17px] text-[#262522] leading-relaxed italic">
+                  {lesson.summary || 'Teaching notes are being prepared for this lesson.'}
                 </p>
               )}
 
-              {/* DEFINITION Callout Box (as shown in design) */}
-              {lesson.note?.definitions && lesson.note.definitions.length > 0 ? (
+              {/* DEFINITION Callout Box (if definitions exist) */}
+              {lesson.note?.definitions && lesson.note.definitions.length > 0 && (
                 lesson.note.definitions.map((def, idx) => (
                   <div key={idx} className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] space-y-2">
                     <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
@@ -239,15 +256,6 @@ export const LessonWorkspace: React.FC = () => {
                     </p>
                   </div>
                 ))
-              ) : (
-                <div className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] space-y-2">
-                  <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
-                    Definition
-                  </p>
-                  <p className="font-serif italic text-base text-[#1B1A17] leading-relaxed">
-                    A dependency is any callable that FastAPI runs before your path function and whose return value it passes in as an argument.
-                  </p>
-                </div>
               )}
 
               {/* Common Pitfalls / Mistakes */}

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from backend.app.database import get_db
-from backend.app.models.models import Course, Lesson, Flashcard, RevisionSchedule, UserProgress
+from backend.app.models.models import Course, Lesson, Flashcard, RevisionSchedule, UserProgress, QuizAttempt
 from backend.app.schemas.schemas import UserStatsResponse
 
 router = APIRouter(prefix="/api/stats", tags=["Stats"])
@@ -25,25 +25,62 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
         if c_lessons and all(l.is_completed for l in c_lessons):
             completed_courses += 1
 
-    # Total study minutes
+    # Total study minutes & streak
     progress_records = db.query(UserProgress).all()
     total_minutes = sum(p.total_study_minutes for p in progress_records)
-    current_streak = max([p.current_streak_days for p in progress_records], default=1) if progress_records else 1
+    if progress_records and (completed_lessons > 0 or total_minutes > 0):
+        current_streak = max([p.current_streak_days for p in progress_records], default=0)
+    else:
+        current_streak = 0
 
     # Flashcard stats
     now = datetime.utcnow()
     due_cards_count = db.query(RevisionSchedule).filter(RevisionSchedule.next_review_date <= now).count()
     reviewed_cards_count = db.query(RevisionSchedule).filter(RevisionSchedule.repetition_number > 0).count()
 
-    # Recent activity
+    # Actual recent activity from database
     recent_activity = []
-    for c in sorted(all_courses, key=lambda x: x.updated_at, reverse=True)[:4]:
+
+    # 1. Recently completed lessons
+    completed_lessons_query = (
+        db.query(Lesson)
+        .filter(Lesson.is_completed == True, Lesson.completed_at != None)
+        .order_by(Lesson.completed_at.desc())
+        .limit(6)
+        .all()
+    )
+    for l in completed_lessons_query:
         recent_activity.append({
-            "course_id": c.id,
-            "title": c.title,
-            "channel_name": c.channel_name,
-            "timestamp": c.updated_at
+            "type": "lesson_completed",
+            "course_id": l.course_id,
+            "title": f"Finished {l.order_index} {l.title}",
+            "timestamp": l.completed_at
         })
+
+    # 2. Real quiz and placement test attempts
+    quiz_attempts_query = (
+        db.query(QuizAttempt)
+        .order_by(QuizAttempt.created_at.desc())
+        .limit(6)
+        .all()
+    )
+    for qa in quiz_attempts_query:
+        q = qa.quiz
+        if q:
+            pct = round((qa.score / qa.total_questions * 100)) if qa.total_questions else round(qa.score)
+            if q.quiz_type == "placement":
+                act_title = f"Placement test, {pct}%"
+            else:
+                act_title = f"Quiz: {q.title}, {pct}%"
+            recent_activity.append({
+                "type": "quiz_attempt",
+                "course_id": q.course_id,
+                "title": act_title,
+                "timestamp": qa.created_at
+            })
+
+    recent_activity.sort(key=lambda x: x.get("timestamp") or datetime.min, reverse=True)
+    recent_activity = recent_activity[:6]
 
     return UserStatsResponse(
         total_courses=total_courses,

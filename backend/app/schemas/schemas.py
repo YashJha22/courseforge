@@ -270,6 +270,7 @@ class SettingsResponse(BaseModel):
     active_provider: str
     whisper_fallback_enabled: bool
     whisper_model_size: str
+    has_openai_key: bool = False
 
 class SettingsUpdateRequest(BaseModel):
     ollama_base_url: Optional[str] = None

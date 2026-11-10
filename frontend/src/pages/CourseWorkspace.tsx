@@ -93,14 +93,14 @@ export const CourseWorkspace: React.FC = () => {
 
         {/* Metadata */}
         <p className="text-xs text-[#6B655B] mb-4">
-          {roadmap?.total_days || 21} days · {course.total_modules} modules · {course.total_lessons} lessons · {durationStr} · {course.difficulty_level || 'Beginner to intermediate'}
+          {roadmap?.total_days ? `${roadmap.total_days} days · ` : ''}{course.total_modules} modules · {course.total_lessons} lessons · {durationStr} · {course.difficulty_level || 'All Levels'}
         </p>
 
         {/* Progress Bar */}
         <div className="w-full max-w-md bg-[#E1DBD0] h-[2px]">
           <div
-            className="bg-[#7A2E2A] h-[2px] transition-all"
-            style={{ width: `${course.completion_percentage || 38}%` }}
+            className="bg-[#7A2E2A] h-[2px] transition-all duration-300"
+            style={{ width: `${Math.min(100, Math.max(0, course.completion_percentage ?? 0))}%` }}
           />
         </div>
         <p className="text-xs text-[#6B655B] mt-2 mb-10">
@@ -117,7 +117,7 @@ export const CourseWorkspace: React.FC = () => {
           <p className="font-serif text-sm text-[#262522] leading-relaxed">
             {course.learning_objectives.length > 0
               ? course.learning_objectives.slice(0, 3).join(', ') + '.'
-              : 'Design REST endpoints with typed validation, structure larger apps, secure them with OAuth2, and ship with Docker.'}
+              : 'Core principles, implementation patterns, and practical assessment questions.'}
           </p>
         </div>
 
@@ -128,7 +128,7 @@ export const CourseWorkspace: React.FC = () => {
           <p className="font-serif text-sm text-[#262522] leading-relaxed">
             {course.prerequisites.length > 0
               ? course.prerequisites.join('. ')
-              : 'Comfortable with Python functions and classes. Basic HTTP knowledge helps but is not required.'}
+              : 'No formal prerequisites. Designed to take learners from foundational concepts to practical mastery.'}
           </p>
         </div>
 
@@ -137,7 +137,7 @@ export const CourseWorkspace: React.FC = () => {
             Placement Test
           </p>
           <p className="font-serif text-sm text-[#262522] leading-relaxed mb-3">
-            Twelve questions, ten minutes. Skip what you already know.
+            Diagnostic placement quiz to evaluate your current knowledge and optimize your roadmap.
           </p>
           <Link
             to={`/courses/${course.id}/placement`}

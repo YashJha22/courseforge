@@ -1,11 +1,116 @@
 import re
 import json
+import socket
+import ipaddress
+import urllib.parse
 import urllib.request
 import asyncio
 from typing import Dict, List, Any, Optional, Tuple
 import yt_dlp
 from youtube_transcript_api import YouTubeTranscriptApi
 from backend.app.config import settings
+
+ALLOWED_YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "youtu.be",
+    "music.youtube.com",
+}
+
+YOUTUBE_VIDEO_ID_REGEX = re.compile(r'^[a-zA-Z0-9_-]{11}$')
+YOUTUBE_PLAYLIST_ID_REGEX = re.compile(r'^[a-zA-Z0-9_-]{1,100}$')
+
+MAX_PLAYLIST_VIDEOS = 50
+MAX_COURSE_DURATION_SECONDS = 86400  # 24 hours
+
+def validate_ip_not_private(ip_str: str):
+    """Ensure IP is not loopback, private, link-local, multicast, or reserved."""
+    try:
+        ip = ipaddress.ip_address(ip_str)
+    except ValueError:
+        raise ValueError(f"Invalid IP address representation: '{ip_str}'")
+
+    if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+        raise ValueError(f"Access to private, loopback, or reserved IP address ({ip_str}) is prohibited.")
+
+def validate_and_normalize_youtube_url(url: str) -> str:
+    """
+    Strict URL validation for SSRF mitigation:
+    - Enforces HTTPS scheme.
+    - Matches only permitted YouTube hostnames.
+    - Prohibits embedded credentials/userinfo.
+    - Prohibits non-standard ports.
+    - Resolves DNS and blocks loopback, private (RFC 1918), link-local, and reserved IP ranges.
+    - Enforces canonical path & parameter structures (/watch, /playlist, /shorts/, youtu.be).
+    - Returns a canonical sanitized YouTube URL.
+    """
+    if not url or not isinstance(url, str):
+        raise ValueError("URL must be a non-empty string.")
+
+    url = url.strip()
+    parsed = urllib.parse.urlsplit(url)
+
+    if parsed.scheme.lower() != "https":
+        raise ValueError(f"Invalid protocol '{parsed.scheme}'. Only HTTPS is permitted.")
+
+    if parsed.username or parsed.password:
+        raise ValueError("Embedded credentials in URL are prohibited.")
+
+    if parsed.port not in (None, 443):
+        raise ValueError(f"Custom port '{parsed.port}' is prohibited. Only standard HTTPS (port 443) is allowed.")
+
+    hostname = (parsed.hostname or "").lower()
+    if not hostname or hostname not in ALLOWED_YOUTUBE_HOSTS:
+        raise ValueError(f"Disallowed host '{hostname}'. Only official YouTube domains are permitted.")
+
+    # DNS Resolution and IP boundary check
+    try:
+        addrinfo = socket.getaddrinfo(hostname, 443, proto=socket.IPPROTO_TCP)
+        if not addrinfo:
+            raise ValueError(f"DNS resolution returned no addresses for {hostname}.")
+        for entry in addrinfo:
+            ip_str = entry[4][0]
+            validate_ip_not_private(ip_str)
+    except socket.gaierror as e:
+        raise ValueError(f"DNS resolution failed for {hostname}: {str(e)}")
+
+    path = parsed.path
+    query = urllib.parse.parse_qs(parsed.query)
+
+    if hostname == "youtu.be":
+        video_id = path.lstrip("/").split("/")[0]
+        if not YOUTUBE_VIDEO_ID_REGEX.match(video_id):
+            raise ValueError(f"Invalid youtu.be video ID format: '{video_id}'.")
+        return f"https://youtu.be/{video_id}"
+
+    # For youtube.com domains
+    if path == "/watch":
+        v_ids = query.get("v")
+        if not v_ids or not YOUTUBE_VIDEO_ID_REGEX.match(v_ids[0]):
+            raise ValueError("Missing or invalid 'v' video ID parameter for YouTube watch URL.")
+        clean_url = f"https://www.youtube.com/watch?v={v_ids[0]}"
+        if "list" in query and YOUTUBE_PLAYLIST_ID_REGEX.match(query["list"][0]):
+            clean_url += f"&list={query['list'][0]}"
+        return clean_url
+    elif path == "/playlist":
+        lists = query.get("list")
+        if not lists or not YOUTUBE_PLAYLIST_ID_REGEX.match(lists[0]):
+            raise ValueError("Missing or invalid 'list' playlist ID parameter for YouTube playlist URL.")
+        return f"https://www.youtube.com/playlist?list={lists[0]}"
+    elif path.startswith("/shorts/"):
+        video_id = path[len("/shorts/"):].split("/")[0]
+        if not YOUTUBE_VIDEO_ID_REGEX.match(video_id):
+            raise ValueError(f"Invalid YouTube shorts video ID: '{video_id}'.")
+        return f"https://www.youtube.com/shorts/{video_id}"
+    elif path.startswith("/embed/"):
+        video_id = path[len("/embed/"):].split("/")[0]
+        if not YOUTUBE_VIDEO_ID_REGEX.match(video_id):
+            raise ValueError(f"Invalid YouTube embed video ID: '{video_id}'.")
+        return f"https://www.youtube.com/embed/{video_id}"
+    else:
+        raise ValueError(f"Unsupported YouTube path '{path}'. Only /watch, /playlist, /shorts/, and youtu.be links are supported.")
+
 
 def format_duration(seconds: int) -> str:
     if seconds < 0:
@@ -30,23 +135,89 @@ def extract_video_id(url: str) -> Optional[str]:
             return match.group(1)
     return None
 
+def clean_course_description(raw: Optional[str], fallback_title: str = "") -> str:
+    """
+    Cleans raw video/playlist descriptions:
+    - Strips raw URLs and link dumps
+    - Strips promotional/social/sponsor text and affiliate links
+    - Strips timestamps and chapter listings
+    - Strips hashtags and leading emoji clutter
+    - Extracts substantive course introduction sentences
+    """
+    if not raw or not raw.strip():
+        return f"A structured learning course based on {fallback_title}." if fallback_title else ""
+
+    paragraphs = [p.strip() for p in raw.split('\n\n') if p.strip()]
+    cleaned_paras = []
+
+    promo_triggers = [
+        'sponsor', 'patreon', 'subscribe', 'follow me', 'follow us', 'connect with',
+        'social media', 'discord', 'telegram', 'newsletter', 'merch', 'discount code',
+        'coupon', 'affiliate', 'mentorship', 'video resources', 'timestamps', 'chapters',
+        'code in this video', 'github.com', 'tinyurl.com', 'bit.ly', 'hashtags',
+        'check it out here', 'learn more here', 'resources', 'docs'
+    ]
+
+    timestamp_pattern = re.compile(r'^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\b')
+    url_pattern = re.compile(r'https?://\S+|www\.\S+')
+    emoji_prefix_pattern = re.compile(r'^[\U00010000-\U0010ffff\u2600-\u27bf\u2300-\u23ff\s]+')
+
+    for para in paragraphs:
+        lines = [line.strip() for line in para.split('\n') if line.strip()]
+        valid_lines = []
+        for line in lines:
+            line_clean = emoji_prefix_pattern.sub('', line).strip()
+            if not line_clean:
+                continue
+            if timestamp_pattern.match(line_clean):
+                continue
+            if line_clean.startswith('#'):
+                continue
+            if url_pattern.search(line_clean):
+                residual = url_pattern.sub('', line_clean).strip().rstrip(':-–— ')
+                if len(residual) < 15 or len(residual.split()) <= 3:
+                    continue
+            lower_line = line_clean.lower()
+            if any(trigger in lower_line for trigger in promo_triggers):
+                continue
+            line_without_urls = url_pattern.sub('', line_clean).strip()
+            line_without_urls = re.sub(r'[\s\-:–—]+$', '', line_without_urls).strip()
+            if len(line_without_urls) > 15:
+                valid_lines.append(line_without_urls)
+
+        if valid_lines:
+            cleaned_para = ' '.join(valid_lines)
+            cleaned_para = re.sub(r'\s+', ' ', cleaned_para).strip()
+            if len(cleaned_para) > 30:
+                cleaned_paras.append(cleaned_para)
+
+    if cleaned_paras:
+        return '\n\n'.join(cleaned_paras)
+    return f"A structured learning course based on {fallback_title}." if fallback_title else ""
+
+
 class YouTubeService:
     @staticmethod
     def inspect_url(url: str) -> Dict[str, Any]:
         """
         Extract playlist or video metadata using yt-dlp without downloading media.
+        Enforces strict SSRF validation, allowed YouTube extractors only, and size limits.
         """
+        clean_url = validate_and_normalize_youtube_url(url)
+
         ydl_opts = {
+            'allowed_extractors': ['youtube', 'youtube:playlist', 'youtube:tab'],
             'extract_flat': 'in_playlist',
             'skip_download': True,
             'quiet': True,
             'no_warnings': True,
-            'ignoreerrors': True,
+            'playlistend': MAX_PLAYLIST_VIDEOS,
+            'socket_timeout': 15,
         }
 
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             try:
-                info = ydl.extract_info(url, download=False)
+                info = ydl.extract_info(clean_url, download=False)
             except Exception as e:
                 raise ValueError(f"Failed to inspect YouTube URL: {str(e)}")
 
@@ -56,7 +227,7 @@ class YouTubeService:
         is_playlist = 'entries' in info and info['entries'] is not None
 
         if is_playlist:
-            raw_entries = list(info.get('entries') or [])
+            raw_entries = list(info.get('entries') or [])[:MAX_PLAYLIST_VIDEOS]
             valid_videos = []
             total_duration = 0
             order_idx = 1
@@ -65,7 +236,7 @@ class YouTubeService:
                 if not entry:
                     continue
                 v_id = entry.get('id')
-                if not v_id:
+                if not v_id or not YOUTUBE_VIDEO_ID_REGEX.match(v_id):
                     continue
                 title = entry.get('title') or f"Video {order_idx}"
                 duration = int(entry.get('duration') or 0)
@@ -87,8 +258,11 @@ class YouTubeService:
             if not valid_videos:
                 raise ValueError("No valid accessible videos found in playlist.")
 
+            if total_duration > MAX_COURSE_DURATION_SECONDS:
+                raise ValueError(f"Course duration ({total_duration // 3600} hours) exceeds maximum allowed limit of {MAX_COURSE_DURATION_SECONDS // 3600} hours.")
+
             return {
-                "url": url,
+                "url": clean_url,
                 "title": info.get('title') or "Untitled Playlist Course",
                 "description": info.get('description') or "",
                 "is_playlist": True,
@@ -101,8 +275,12 @@ class YouTubeService:
             }
         else:
             # Single video
-            v_id = info.get('id') or extract_video_id(url)
+            v_id = info.get('id') or extract_video_id(clean_url)
+            if not v_id or not YOUTUBE_VIDEO_ID_REGEX.match(v_id):
+                raise ValueError(f"Could not extract a valid YouTube video ID from {clean_url}.")
             duration = int(info.get('duration') or 0)
+            if duration > MAX_COURSE_DURATION_SECONDS:
+                raise ValueError(f"Video duration ({duration // 3600} hours) exceeds maximum allowed limit of {MAX_COURSE_DURATION_SECONDS // 3600} hours.")
             thumb = info.get('thumbnail') or f"https://img.youtube.com/vi/{v_id}/hqdefault.jpg"
 
             video_item = {
@@ -117,7 +295,7 @@ class YouTubeService:
             }
 
             return {
-                "url": url,
+                "url": clean_url,
                 "title": info.get('title') or "Untitled Video Course",
                 "description": info.get('description') or "",
                 "is_playlist": False,
@@ -135,6 +313,8 @@ class YouTubeService:
         Extract subtitles with exact start timestamps and duration.
         Returns (timed_snippets, language, is_whisper).
         """
+        if not video_id or not YOUTUBE_VIDEO_ID_REGEX.match(video_id):
+            raise ValueError(f"Invalid video_id format '{video_id}' for transcript extraction.")
         # Attempt 1: youtube-transcript-api
         try:
             transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)

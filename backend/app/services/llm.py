@@ -1,8 +1,55 @@
 import json
 import re
+import socket
+import ipaddress
+import urllib.parse
 import httpx
 from typing import Dict, Any, List, Optional
 from backend.app.config import settings
+
+def validate_llm_base_url(url: str) -> str:
+    """
+    Validates LLM base URLs to prevent credential redirection and SSRF:
+    - Must be HTTP/HTTPS scheme.
+    - Plain HTTP is strictly restricted to localhost / 127.0.0.1.
+    - Rejects userinfo / embedded credentials in URL.
+    - Resolves external hostnames and rejects private, loopback, link-local, and reserved IP addresses.
+    - Blocks cloud metadata IP (169.254.169.254).
+    """
+    if not url or not isinstance(url, str):
+        raise ValueError("LLM base URL must be a non-empty string.")
+
+    url = url.strip().rstrip('/')
+    parsed = urllib.parse.urlsplit(url)
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise ValueError(f"Invalid protocol '{parsed.scheme}'. Only HTTP or HTTPS is permitted.")
+
+    if parsed.username or parsed.password:
+        raise ValueError("Embedded credentials in LLM base URL are prohibited.")
+
+    hostname = (parsed.hostname or "").lower()
+    if not hostname:
+        raise ValueError("Invalid LLM base URL: missing hostname.")
+
+    # Plain HTTP only allowed for local addresses
+    if parsed.scheme.lower() == "http" and hostname not in ("localhost", "127.0.0.1"):
+        raise ValueError(f"Plain HTTP is only permitted for local addresses (localhost/127.0.0.1). Use HTTPS for '{hostname}'.")
+
+    # If external domain, resolve DNS and reject private / loopback / link-local IPs
+    if hostname not in ("localhost", "127.0.0.1"):
+        try:
+            addrinfo = socket.getaddrinfo(hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
+            if not addrinfo:
+                raise ValueError(f"DNS resolution returned no addresses for '{hostname}'.")
+            for entry in addrinfo:
+                ip = ipaddress.ip_address(entry[4][0])
+                if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+                    raise ValueError(f"Destination '{hostname}' resolves to restricted IP ({ip}). Outbound requests prohibited.")
+        except socket.gaierror as e:
+            raise ValueError(f"DNS resolution failed for '{hostname}': {str(e)}")
+
+    return url
 
 class LLMService:
     @staticmethod
@@ -31,6 +78,9 @@ class LLMService:
         model = model_override or settings.DEFAULT_LLM_MODEL
 
         if provider == "openai" and settings.OPENAI_API_BASE and settings.OPENAI_API_KEY:
+            # Validate target base URL before transmitting authorization token
+            validated_base = validate_llm_base_url(settings.OPENAI_API_BASE)
+
             # OpenAI-compatible API
             headers = {
                 "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
@@ -46,7 +96,7 @@ class LLMService:
             }
             async with httpx.AsyncClient(timeout=180.0) as client:
                 res = await client.post(
-                    f"{settings.OPENAI_API_BASE}/chat/completions",
+                    f"{validated_base}/chat/completions",
                     headers=headers,
                     json=payload
                 )

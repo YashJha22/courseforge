@@ -12,7 +12,7 @@ from backend.app.models.models import (
     LearningPlan, LearningPlanDay, LearningObjective, Prerequisite,
     UserProgress, ProcessingJob
 )
-from backend.app.services.youtube import YouTubeService
+from backend.app.services.youtube import YouTubeService, clean_course_description
 from backend.app.services.llm import LLMService
 
 class CoursePipelineWorker:
@@ -84,7 +84,7 @@ class CoursePipelineWorker:
 
             course = Course(
                 title=course_title,
-                description=metadata.get("description", ""),
+                description=clean_course_description(metadata.get("description", ""), course_title),
                 source_url=url,
                 is_playlist=is_playlist,
                 channel_name=channel_name,
@@ -211,6 +211,11 @@ Available Video IDs:
                 curriculum_schema,
                 model_override=model_override
             )
+
+            # Update course summary if generated
+            course_summary = curriculum_data.get("course_summary")
+            if course_summary and len(str(course_summary).strip()) > 20:
+                course.description = str(course_summary).strip()
 
             # Persist Objectives & Prerequisites
             for obj in curriculum_data.get("learning_objectives", []):
@@ -469,8 +474,8 @@ Include detailed explanations, definitions, real code or step-by-step examples, 
             # Initialize User Progress
             db.add(UserProgress(
                 course_id=course.id,
-                current_streak_days=1,
-                last_study_date=datetime.utcnow(),
+                current_streak_days=0,
+                last_study_date=None,
                 total_study_minutes=0,
                 completed_lessons_count=0
             ))

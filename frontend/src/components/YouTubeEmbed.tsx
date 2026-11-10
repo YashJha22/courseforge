@@ -20,6 +20,7 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
   startSeconds = 0,
   endSeconds,
   seekToSeconds,
+  onTimeUpdate,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
@@ -76,6 +77,21 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
       playerRef.current.playVideo();
     }
   }, [seekToSeconds]);
+
+  useEffect(() => {
+    if (!onTimeUpdate) return;
+    const interval = setInterval(() => {
+      if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
+        try {
+          const t = playerRef.current.getCurrentTime();
+          if (typeof t === 'number' && !isNaN(t) && t >= 0) {
+            onTimeUpdate(t);
+          }
+        } catch (_) {}
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [onTimeUpdate]);
 
   return (
     <div className="w-full aspect-video rounded-lg overflow-hidden bg-black/90 border border-slate-800/80 shadow-md">

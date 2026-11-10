@@ -182,6 +182,17 @@ def submit_placement_test(course_id: int, req: PlacementSubmitRequest, db: Sessi
         else:
             weak_modules.append(mod.id)
 
+    # Record placement test attempt in database
+    attempt = QuizAttempt(
+        quiz_id=quiz.id,
+        score=float(total_correct),
+        total_questions=total_qs,
+        answers_json=req.answers,
+        passed=(overall_pct >= 70.0)
+    )
+    db.add(attempt)
+    db.commit()
+
     return PlacementResultResponse(
         overall_score_percentage=overall_pct,
         module_scores=module_scores,

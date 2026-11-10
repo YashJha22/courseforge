@@ -11,7 +11,7 @@ from backend.app.schemas.schemas import (
     CourseCreateRequest, CourseResponse, CourseDetailResponse,
     ProcessingJobResponse
 )
-from backend.app.services.youtube import YouTubeService
+from backend.app.services.youtube import YouTubeService, clean_course_description, validate_and_normalize_youtube_url
 from backend.app.services.pipeline import CoursePipelineWorker
 
 router = APIRouter(prefix="/api/courses", tags=["Courses"])
@@ -20,7 +20,8 @@ router = APIRouter(prefix="/api/courses", tags=["Courses"])
 def inspect_url(req: InspectURLRequest):
     """Inspect YouTube video or playlist URL and extract video list and durations."""
     try:
-        data = YouTubeService.inspect_url(req.url)
+        clean_url = validate_and_normalize_youtube_url(req.url)
+        data = YouTubeService.inspect_url(clean_url)
         return data
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -28,6 +29,12 @@ def inspect_url(req: InspectURLRequest):
 @router.post("/generate", response_model=ProcessingJobResponse)
 def generate_course(req: CourseCreateRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """Initiates the background course generation pipeline."""
+    try:
+        clean_url = validate_and_normalize_youtube_url(req.url)
+        req.url = clean_url
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     job_id = str(uuid.uuid4())
     job = ProcessingJob(
         id=job_id,
@@ -70,10 +77,12 @@ def list_courses(db: Session = Depends(get_db)):
         completed_lessons = sum(1 for l in all_lessons if l.is_completed)
         pct = round((completed_lessons / total_lessons * 100), 1) if total_lessons > 0 else 0.0
 
+        clean_desc = clean_course_description(c.description, c.title)
+
         results.append(CourseResponse(
             id=c.id,
             title=c.title,
-            description=c.description,
+            description=clean_desc,
             source_url=c.source_url,
             is_playlist=c.is_playlist,
             channel_name=c.channel_name,
@@ -131,10 +140,12 @@ def get_course_detail(course_id: int, db: Session = Depends(get_db)):
     objectives = [o.description for o in course.learning_objectives]
     prereqs = [p.description for p in course.prerequisites]
 
+    clean_desc = clean_course_description(course.description, course.title)
+
     return CourseDetailResponse(
         id=course.id,
         title=course.title,
-        description=course.description,
+        description=clean_desc,
         source_url=course.source_url,
         is_playlist=course.is_playlist,
         channel_name=course.channel_name,

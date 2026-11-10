@@ -108,9 +108,13 @@ def toggle_lesson_complete(lesson_id: int, db: Session = Depends(get_db)):
         if lesson.is_completed:
             progress.completed_lessons_count += 1
             progress.total_study_minutes += lesson.estimated_minutes
+            if progress.current_streak_days == 0:
+                progress.current_streak_days = 1
         else:
             progress.completed_lessons_count = max(0, progress.completed_lessons_count - 1)
             progress.total_study_minutes = max(0, progress.total_study_minutes - lesson.estimated_minutes)
+            if progress.completed_lessons_count == 0:
+                progress.current_streak_days = 0
 
     db.commit()
     return {"id": lesson.id, "is_completed": lesson.is_completed}

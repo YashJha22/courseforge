@@ -234,4 +234,5 @@ export interface SettingsResponse {
   active_provider: string;
   whisper_fallback_enabled: boolean;
   whisper_model_size: string;
+  has_openai_key?: boolean;
 }
