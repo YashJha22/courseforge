@@ -69,7 +69,14 @@ class LLMService:
     @staticmethod
     async def generate_completion(
         prompt: str,
-        system_prompt: str = "You are CourseForge, an expert AI educator and curriculum architect. Respond strictly with high-quality English educational material.",
+        system_prompt: str = (
+            "You are CourseForge's instructional intelligence system, operating as a Hybrid Instructor: "
+            "an expert academic instructor, curriculum architect, and practical engineering mentor. "
+            "Your philosophy: Teach deeply, demonstrate practically, adapt intelligently. "
+            "Teach like a professor, demonstrate like an engineer, and adapt like a personal tutor. "
+            "Ground explanations in conceptual foundations, provide practical walkthroughs, maintain strict technical accuracy, "
+            "and distinguish source material from supplementary knowledge."
+        ),
         temperature: float = 0.2,
         model_override: Optional[str] = None
     ) -> str:
@@ -135,7 +142,9 @@ class LLMService:
         """
         if not system_prompt:
             system_prompt = (
-                "You are CourseForge AI Curriculum Architect. You strictly generate valid JSON matching the exact schema requested. "
+                "You are CourseForge AI Curriculum Architect and instructional intelligence system. "
+                "Operating under the Hybrid Instructor philosophy (teach deeply, demonstrate practically, adapt intelligently), "
+                "you strictly generate valid JSON matching the exact schema requested. "
                 "Output ONLY a raw JSON object or array. Do NOT wrap with conversational preamble or commentary."
             )
 
