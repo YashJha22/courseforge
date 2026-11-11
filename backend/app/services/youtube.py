@@ -24,6 +24,36 @@ YOUTUBE_PLAYLIST_ID_REGEX = re.compile(r'^[a-zA-Z0-9_-]{1,100}$')
 MAX_PLAYLIST_VIDEOS = 50
 MAX_COURSE_DURATION_SECONDS = 86400  # 24 hours
 
+class RestrictedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Prevents HTTP redirects from escaping to non-HTTPS, non-YouTube, or private IP destinations."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlsplit(newurl)
+        if parsed.scheme.lower() != "https":
+            raise ValueError(f"Redirect to non-HTTPS scheme '{parsed.scheme}' blocked.")
+        host = (parsed.hostname or "").lower()
+        if not (host.endswith(".youtube.com") or host.endswith(".googlevideo.com") or host in ALLOWED_YOUTUBE_HOSTS):
+            raise ValueError(f"Redirect to untrusted host '{host}' blocked.")
+        for entry in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
+            validate_ip_not_private(entry[4][0])
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+def safe_fetch_subtitle_json(track_url: str) -> Dict[str, Any]:
+    """Safely fetch and parse subtitle JSON with scheme, host, IP and redirect validation."""
+    parsed = urllib.parse.urlsplit(track_url)
+    if parsed.scheme.lower() != "https":
+        raise ValueError("Subtitle URL must use HTTPS scheme.")
+    host = (parsed.hostname or "").lower()
+    if not (host.endswith(".youtube.com") or host.endswith(".googlevideo.com") or host in ALLOWED_YOUTUBE_HOSTS):
+        raise ValueError(f"Subtitle host '{host}' is not an authorized YouTube domain.")
+
+    for entry in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
+        validate_ip_not_private(entry[4][0])
+
+    opener = urllib.request.build_opener(RestrictedRedirectHandler())
+    req = urllib.request.Request(track_url, headers={'User-Agent': 'Mozilla/5.0 CourseForge/1.0'})
+    with opener.open(req, timeout=10) as resp:
+        return json.loads(resp.read().decode('utf-8'))
+
 def validate_ip_not_private(ip_str: str):
     """Ensure IP is not loopback, private, link-local, multicast, or reserved."""
     try:
@@ -368,11 +398,7 @@ class YouTubeService:
                 if chosen_source:
                     json3_track = next((f for f in chosen_source if f.get('ext') == 'json3'), None)
                     if json3_track and json3_track.get('url'):
-                        req = urllib.request.Request(
-                            json3_track['url'],
-                            headers={'User-Agent': 'Mozilla/5.0'}
-                        )
-                        raw_data = json.loads(urllib.request.urlopen(req, timeout=10).read().decode('utf-8'))
+                        raw_data = safe_fetch_subtitle_json(json3_track['url'])
                         snippets = []
                         for ev in raw_data.get('events', []):
                             start_s = float(ev.get('tStartMs', 0)) / 1000.0

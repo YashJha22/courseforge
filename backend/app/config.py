@@ -5,8 +5,17 @@ from pydantic_settings import BaseSettings
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    os.chmod(DATA_DIR, 0o700)
+except OSError:
+    pass
+
 BACKUPS_DIR = DATA_DIR / "backups"
 BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    os.chmod(BACKUPS_DIR, 0o700)
+except OSError:
+    pass
 
 class Settings(BaseSettings):
     APP_NAME: str = "CourseForge"

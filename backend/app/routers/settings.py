@@ -16,6 +16,22 @@ from backend.app.services.llm import LLMService, validate_llm_base_url
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
 
 MAX_RESTORE_SIZE = 50 * 1024 * 1024  # 50 MB limit
+MAX_BACKUP_RETENTION = 5  # Retain at most 5 backup snapshots
+
+def prune_old_backups(directory: os.PathLike, pattern: str, max_keep: int = MAX_BACKUP_RETENTION):
+    """Enforce backup retention by purging oldest snapshots beyond max_keep."""
+    try:
+        from pathlib import Path
+        dir_path = Path(directory)
+        archives = sorted(dir_path.glob(pattern), key=lambda p: p.stat().st_mtime)
+        if len(archives) > max_keep:
+            for old_archive in archives[:-max_keep]:
+                try:
+                    old_archive.unlink()
+                except OSError:
+                    pass
+    except Exception:
+        pass
 
 @router.get("", response_model=SettingsResponse)
 async def get_settings():
@@ -76,7 +92,7 @@ async def update_settings(req: SettingsUpdateRequest):
 
 @router.get("/backup")
 def export_database_backup():
-    """Download a local copy of the SQLite database."""
+    """Download a local copy of the SQLite database using safe online backup."""
     db_file = DATA_DIR / "courseforge.db"
     if not db_file.exists():
         raise HTTPException(status_code=404, detail="Database file not found")
@@ -84,7 +100,28 @@ def export_database_backup():
     timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
     backup_filename = f"courseforge_backup_{timestamp}.sqlite"
     backup_path = BACKUPS_DIR / backup_filename
-    shutil.copy2(db_file, backup_path)
+
+    try:
+        # Use SQLite online backup API for safe, consistent export even in WAL mode
+        src_conn = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)
+        dst_conn = sqlite3.connect(str(backup_path))
+        with dst_conn:
+            src_conn.backup(dst_conn)
+        dst_conn.close()
+        src_conn.close()
+
+        # Enforce strict 0600 file permissions
+        os.chmod(backup_path, 0o600)
+
+        # Enforce retention policy (keep latest 5)
+        prune_old_backups(BACKUPS_DIR, "courseforge_backup_*.sqlite", MAX_BACKUP_RETENTION)
+    except Exception as e:
+        if backup_path.exists():
+            try:
+                backup_path.unlink()
+            except OSError:
+                pass
+        raise HTTPException(status_code=500, detail=f"Backup export failed: {str(e)}")
 
     return FileResponse(
         path=backup_path,
@@ -100,8 +137,8 @@ async def restore_database_backup(file: UploadFile = File(...)):
     - SQLite3 format 3 magic header validation.
     - PRAGMA integrity_check validation.
     - Schema validation on temporary database.
-    - Connection pool disposal and atomic replacement.
-    - Preservation of existing database on failure.
+    - Connection pool disposal, WAL journal cleanup, and atomic replacement.
+    - Automatic rollback to pre-restore snapshot if validation or connection fails.
     """
     if not file.filename.endswith(('.db', '.sqlite', '.sqlite3')):
         raise HTTPException(status_code=400, detail="Invalid file format. Upload a .sqlite or .db file.")
@@ -164,14 +201,33 @@ async def restore_database_backup(file: UploadFile = File(...)):
         if db_file.exists():
             timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
             pre_backup = BACKUPS_DIR / f"courseforge_pre_restore_{timestamp}.sqlite"
-            shutil.copy2(db_file, pre_backup)
+            try:
+                src_conn = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)
+                dst_conn = sqlite3.connect(str(pre_backup))
+                with dst_conn:
+                    src_conn.backup(dst_conn)
+                dst_conn.close()
+                src_conn.close()
+                os.chmod(pre_backup, 0o600)
+                prune_old_backups(BACKUPS_DIR, "courseforge_pre_restore_*.sqlite", MAX_BACKUP_RETENTION)
+            except Exception:
+                shutil.copy2(db_file, pre_backup)
+                os.chmod(pre_backup, 0o600)
 
         # 6. Safely dispose SQLAlchemy connection pool
         engine.dispose()
 
-        # 7. Atomically replace database file
+        # 7. Atomically replace database file and clean up existing WAL/SHM journals
         os.replace(temp_path, db_file)
         os.chmod(db_file, 0o600)
+
+        for ext in ("-wal", "-shm"):
+            wal_p = DATA_DIR / f"courseforge.db{ext}"
+            if wal_p.exists():
+                try:
+                    wal_p.unlink()
+                except OSError:
+                    pass
 
         # 8. Verify active database connectivity
         try:
@@ -181,7 +237,15 @@ async def restore_database_backup(file: UploadFile = File(...)):
             # Rollback to pre-restore backup if replacement verification fails
             if pre_backup and pre_backup.exists():
                 engine.dispose()
+                for ext in ("-wal", "-shm"):
+                    wal_p = DATA_DIR / f"courseforge.db{ext}"
+                    if wal_p.exists():
+                        try:
+                            wal_p.unlink()
+                        except OSError:
+                            pass
                 shutil.copy2(pre_backup, db_file)
+                os.chmod(db_file, 0o600)
             raise HTTPException(status_code=500, detail=f"Database activation failed: {str(conn_err)}")
 
         return {"message": "Database restored and verified successfully"}
@@ -193,6 +257,10 @@ async def restore_database_backup(file: UploadFile = File(...)):
     finally:
         # Cleanup temporary upload file if it still exists
         if temp_path.exists():
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
             try:
                 os.remove(temp_path)
             except OSError:

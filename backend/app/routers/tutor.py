@@ -19,27 +19,33 @@ async def chat_with_tutor(req: TutorChatRequest, db: Session = Depends(get_db)):
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
 
-    # Conversation tracking
-    conv_id = req.conversation_id
-    if not conv_id:
-        conv = TutorConversation(
-            course_id=course.id,
-            lesson_id=req.lesson_id,
-            title=req.message[:50]
+    # Conversation tracking & initial message recording
+    try:
+        conv_id = req.conversation_id
+        if not conv_id:
+            conv = TutorConversation(
+                course_id=course.id,
+                lesson_id=req.lesson_id,
+                title=req.message[:50]
+            )
+            db.add(conv)
+            db.flush()
+            conv_id = conv.id
+
+        # Record user message
+        user_msg = TutorMessage(
+            conversation_id=conv_id,
+            role="user",
+            content=req.message
         )
-        db.add(conv)
-        db.flush()
-        conv_id = conv.id
+        db.add(user_msg)
+        # CRITICAL (SEC-CF-014): Commit and close the write transaction BEFORE awaiting async LLM call
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to record student message: {str(e)}")
 
-    # Record user message
-    user_msg = TutorMessage(
-        conversation_id=conv_id,
-        role="user",
-        content=req.message
-    )
-    db.add(user_msg)
-
-    # Perform RAG retrieval and generate answer
+    # Perform RAG retrieval and generate answer without holding an open database write transaction
     tutor_result = await RAGService.answer_tutor_query(
         db=db,
         course=course,
@@ -51,15 +57,19 @@ async def chat_with_tutor(req: TutorChatRequest, db: Session = Depends(get_db)):
     reply_text = tutor_result.get("reply", "I was unable to formulate a response.")
     citations = tutor_result.get("citations", [])
 
-    # Record assistant message
-    asst_msg = TutorMessage(
-        conversation_id=conv_id,
-        role="assistant",
-        content=reply_text,
-        timestamp_citations_json=citations
-    )
-    db.add(asst_msg)
-    db.commit()
+    # Record assistant message in a clean transaction
+    try:
+        asst_msg = TutorMessage(
+            conversation_id=conv_id,
+            role="assistant",
+            content=reply_text,
+            timestamp_citations_json=citations
+        )
+        db.add(asst_msg)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to record tutor response: {str(e)}")
 
     citations_resp = [
         Citation(
