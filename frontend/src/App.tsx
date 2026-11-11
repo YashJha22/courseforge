@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
+import { PomodoroProvider } from './context/PomodoroContext';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './pages/Dashboard';
 import { MyCourses } from './pages/MyCourses';
@@ -66,9 +67,11 @@ const AppLayout: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AppLayout />
-      </BrowserRouter>
+      <PomodoroProvider>
+        <BrowserRouter>
+          <AppLayout />
+        </BrowserRouter>
+      </PomodoroProvider>
     </ThemeProvider>
   );
 };
