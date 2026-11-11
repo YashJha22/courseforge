@@ -7,6 +7,7 @@ export interface VideoPreviewItem {
   thumbnail_url?: string;
   has_captions: boolean;
   caption_languages: string[];
+  chapters?: Array<{ title: string; start_seconds: number; end_seconds: number }>;
 }
 
 export interface InspectURLResponse {
@@ -188,6 +189,7 @@ export interface DueRevisionResponse {
 export interface Citation {
   video_id?: string;
   video_title?: string;
+  lesson_id?: number;
   timestamp_seconds?: number;
   timestamp_formatted?: string;
   snippet?: string;

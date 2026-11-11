@@ -13,6 +13,7 @@ class VideoPreviewItem(BaseModel):
     thumbnail_url: Optional[str] = None
     has_captions: bool = True
     caption_languages: List[str] = []
+    chapters: List[Dict[str, Any]] = []
 
 class InspectURLRequest(BaseModel):
     url: str
@@ -229,6 +230,7 @@ class TutorChatRequest(BaseModel):
 class Citation(BaseModel):
     video_id: Optional[str] = None
     video_title: Optional[str] = None
+    lesson_id: Optional[int] = None
     timestamp_seconds: Optional[float] = None
     timestamp_formatted: Optional[str] = None
     snippet: Optional[str] = None

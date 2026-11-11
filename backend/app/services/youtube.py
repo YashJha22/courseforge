@@ -165,6 +165,66 @@ def extract_video_id(url: str) -> Optional[str]:
             return match.group(1)
     return None
 
+def parse_timestamp_to_seconds(ts_str: str) -> float:
+    """Parses 'MM:SS' or 'HH:MM:SS' strings into total seconds."""
+    parts = [float(p) for p in ts_str.strip().split(':')]
+    if len(parts) == 3:
+        return parts[0] * 3600.0 + parts[1] * 60.0 + parts[2]
+    elif len(parts) == 2:
+        return parts[0] * 60.0 + parts[1]
+    return float(parts[0])
+
+def extract_chapters_from_description(description: str, total_duration: float) -> List[Dict[str, Any]]:
+    """
+    Extract timestamped chapter markings from video descriptions (e.g. '02:15 Setting up environment').
+    """
+    if not description or total_duration <= 0:
+        return []
+
+    pattern = re.compile(
+        r'(?:^|\n)\s*(?:\[|\()?((?:\d{1,2}:)?\d{1,2}:\d{2})(?:\]|\))?\s*[-–—:]?\s*([^\n\r]+)',
+        re.MULTILINE
+    )
+    matches = pattern.findall(description)
+    if not matches:
+        return []
+
+    parsed = []
+    for ts_str, raw_title in matches:
+        title = re.sub(r'https?://\S+', '', raw_title).strip()
+        title = re.sub(r'[\s\-–—:]+$', '', title).strip()
+        if not title:
+            title = f"Section at {ts_str}"
+        try:
+            sec = parse_timestamp_to_seconds(ts_str)
+            if 0.0 <= sec < total_duration:
+                parsed.append((sec, title))
+        except Exception:
+            continue
+
+    if not parsed:
+        return []
+
+    parsed.sort(key=lambda x: x[0])
+
+    # Ensure chapter 0 starts at 0.0 if first is close to 0
+    if parsed[0][0] > 0 and parsed[0][0] <= 60.0:
+        parsed[0] = (0.0, parsed[0][1])
+    elif parsed[0][0] > 60.0:
+        parsed.insert(0, (0.0, "Introduction & Overview"))
+
+    chapters = []
+    for i in range(len(parsed)):
+        start = parsed[i][0]
+        end = parsed[i+1][0] if i + 1 < len(parsed) else float(total_duration)
+        if end > start:
+            chapters.append({
+                "title": parsed[i][1],
+                "start_seconds": round(start, 2),
+                "end_seconds": round(end, 2)
+            })
+    return chapters
+
 def clean_course_description(raw: Optional[str], fallback_title: str = "") -> str:
     """
     Cleans raw video/playlist descriptions:
@@ -273,6 +333,19 @@ class YouTubeService:
                 total_duration += duration
                 thumb = entry.get('thumbnail') or f"https://img.youtube.com/vi/{v_id}/hqdefault.jpg"
 
+                raw_entry_ch = entry.get('chapters') or []
+                chapters = [
+                    {
+                        "title": ch.get("title") or f"Part {c_idx+1}",
+                        "start_seconds": round(float(ch.get("start_time", 0.0)), 2),
+                        "end_seconds": round(float(ch.get("end_time", duration)), 2)
+                    }
+                    for c_idx, ch in enumerate(raw_entry_ch)
+                    if float(ch.get("end_time", duration)) > float(ch.get("start_time", 0.0))
+                ]
+                if not chapters and entry.get('description'):
+                    chapters = extract_chapters_from_description(entry.get('description', ''), duration)
+
                 valid_videos.append({
                     "video_id": v_id,
                     "title": title,
@@ -281,7 +354,8 @@ class YouTubeService:
                     "order_index": order_idx,
                     "thumbnail_url": thumb,
                     "has_captions": True,
-                    "caption_languages": ["en"]
+                    "caption_languages": ["en"],
+                    "chapters": chapters
                 })
                 order_idx += 1
 
@@ -313,6 +387,19 @@ class YouTubeService:
                 raise ValueError(f"Video duration ({duration // 3600} hours) exceeds maximum allowed limit of {MAX_COURSE_DURATION_SECONDS // 3600} hours.")
             thumb = info.get('thumbnail') or f"https://img.youtube.com/vi/{v_id}/hqdefault.jpg"
 
+            raw_ch = info.get('chapters') or []
+            chapters = [
+                {
+                    "title": ch.get("title") or f"Chapter {c_idx+1}",
+                    "start_seconds": round(float(ch.get("start_time", 0.0)), 2),
+                    "end_seconds": round(float(ch.get("end_time", duration)), 2)
+                }
+                for c_idx, ch in enumerate(raw_ch)
+                if float(ch.get("end_time", duration)) > float(ch.get("start_time", 0.0))
+            ]
+            if not chapters and info.get('description'):
+                chapters = extract_chapters_from_description(info.get('description', ''), duration)
+
             video_item = {
                 "video_id": v_id,
                 "title": info.get('title') or "Untitled Video Course",
@@ -321,7 +408,8 @@ class YouTubeService:
                 "order_index": 1,
                 "thumbnail_url": thumb,
                 "has_captions": True,
-                "caption_languages": ["en"]
+                "caption_languages": ["en"],
+                "chapters": chapters
             }
 
             return {
