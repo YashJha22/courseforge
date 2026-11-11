@@ -24,8 +24,12 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
+  const isReadyRef = useRef<boolean>(false);
+  const prevStartRef = useRef<number>(startSeconds);
 
   useEffect(() => {
+    isReadyRef.current = false;
+
     if (!window.YT) {
       const tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
@@ -48,8 +52,11 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
         },
         events: {
           onReady: () => {
+            isReadyRef.current = true;
             if (seekToSeconds !== undefined && seekToSeconds !== null) {
               playerRef.current?.seekTo(seekToSeconds, true);
+            } else if (startSeconds > 0) {
+              playerRef.current?.seekTo(Math.floor(startSeconds), true);
             }
           },
         },
@@ -63,6 +70,7 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
     }
 
     return () => {
+      isReadyRef.current = false;
       if (playerRef.current && playerRef.current.destroy) {
         try {
           playerRef.current.destroy();
@@ -70,6 +78,16 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
       }
     };
   }, [videoId]);
+
+  // When startSeconds changes on the same video (switching lessons), seek to new section start
+  useEffect(() => {
+    if (prevStartRef.current !== startSeconds) {
+      prevStartRef.current = startSeconds;
+      if (playerRef.current && isReadyRef.current && typeof playerRef.current.seekTo === 'function') {
+        playerRef.current.seekTo(Math.floor(startSeconds), true);
+      }
+    }
+  }, [startSeconds]);
 
   useEffect(() => {
     if (seekToSeconds !== null && seekToSeconds !== undefined && playerRef.current && playerRef.current.seekTo) {
@@ -89,12 +107,12 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
           }
         } catch (_) {}
       }
-    }, 1000);
+    }, 500);
     return () => clearInterval(interval);
   }, [onTimeUpdate]);
 
   return (
-    <div className="w-full aspect-video rounded-lg overflow-hidden bg-black/90 border border-slate-800/80 shadow-md">
+    <div className="w-full aspect-video rounded-none overflow-hidden bg-black/90 border border-[#1B1A17] shadow-md">
       <div ref={containerRef} className="w-full h-full" />
     </div>
   );
