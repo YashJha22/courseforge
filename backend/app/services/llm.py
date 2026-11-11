@@ -78,7 +78,9 @@ class LLMService:
             "and distinguish source material from supplementary knowledge."
         ),
         temperature: float = 0.2,
-        model_override: Optional[str] = None
+        model_override: Optional[str] = None,
+        num_ctx: int = 8192,
+        timeout: float = 180.0
     ) -> str:
         """Call Ollama or OpenAI-compatible endpoint."""
         provider = settings.ACTIVE_PROVIDER
@@ -101,7 +103,7 @@ class LLMService:
                 ],
                 "temperature": temperature
             }
-            async with httpx.AsyncClient(timeout=180.0) as client:
+            async with httpx.AsyncClient(timeout=timeout) as client:
                 res = await client.post(
                     f"{validated_base}/chat/completions",
                     headers=headers,
@@ -120,10 +122,10 @@ class LLMService:
                 "stream": False,
                 "options": {
                     "temperature": temperature,
-                    "num_ctx": 16384
+                    "num_ctx": num_ctx
                 }
             }
-            async with httpx.AsyncClient(timeout=300.0) as client:
+            async with httpx.AsyncClient(timeout=timeout) as client:
                 res = await client.post(url, json=payload)
                 res.raise_for_status()
                 data = res.json()
@@ -135,7 +137,9 @@ class LLMService:
         prompt: str,
         expected_schema_description: str,
         system_prompt: Optional[str] = None,
-        model_override: Optional[str] = None
+        model_override: Optional[str] = None,
+        num_ctx: int = 16384,
+        timeout: float = 300.0
     ) -> Dict[str, Any]:
         """
         Guarantees structured JSON generation by instructing the model and cleanly parsing markdown code blocks.
@@ -160,7 +164,9 @@ class LLMService:
             prompt=enhanced_prompt,
             system_prompt=system_prompt,
             temperature=0.1,
-            model_override=model_override
+            model_override=model_override,
+            num_ctx=num_ctx,
+            timeout=timeout
         )
 
         # Extraction logic

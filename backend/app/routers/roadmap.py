@@ -5,6 +5,7 @@ from typing import List
 from backend.app.database import get_db
 from backend.app.models.models import Course, LearningPlan, LearningPlanDay, Lesson
 from backend.app.schemas.schemas import LearningPlanResponse, LearningPlanDayResponse, LearningPlanAdjustRequest, LessonSummary
+from backend.app.services.pipeline import CoursePipelineWorker
 
 router = APIRouter(prefix="/api/courses", tags=["Roadmap"])
 
@@ -84,33 +85,19 @@ def adjust_course_roadmap(course_id: int, req: LearningPlanAdjustRequest, db: Se
 
     active_lessons = db.query(Lesson).filter(Lesson.course_id == course_id, Lesson.is_skipped == False).order_by(Lesson.order_index).all()
 
-    current_day = 1
-    current_day_minutes = 0
-    day_lesson_ids = []
+    days_plan = CoursePipelineWorker.partition_lessons_into_days(
+        lessons=active_lessons,
+        daily_minutes=plan.daily_minutes,
+        target_days=plan.target_days
+    )
 
-    for les in active_lessons:
-        if current_day_minutes + les.estimated_minutes > plan.daily_minutes and day_lesson_ids:
-            db.add(LearningPlanDay(
-                plan_id=plan.id,
-                day_number=current_day,
-                is_rest_day=False,
-                lesson_ids_json=day_lesson_ids,
-                estimated_minutes=current_day_minutes
-            ))
-            current_day += 1
-            current_day_minutes = 0
-            day_lesson_ids = []
-
-        day_lesson_ids.append(les.id)
-        current_day_minutes += les.estimated_minutes
-
-    if day_lesson_ids:
+    for d in days_plan:
         db.add(LearningPlanDay(
             plan_id=plan.id,
-            day_number=current_day,
+            day_number=d["day_number"],
             is_rest_day=False,
-            lesson_ids_json=day_lesson_ids,
-            estimated_minutes=current_day_minutes
+            lesson_ids_json=d["lesson_ids"],
+            estimated_minutes=d["estimated_minutes"]
         ))
 
     plan.total_days = current_day
