@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { api } from '../services/api';
 import { CourseResponse, UserStatsResponse, LearningPlanResponse, DueRevisionResponse } from '../types';
+import { formatTimeRange, formatSegmentDuration } from '../utils/format';
 
 export const Dashboard: React.FC = () => {
   const [stats, setStats] = useState<UserStatsResponse | null>(null);
@@ -134,6 +135,17 @@ export const Dashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             {/* Left Info Column */}
             <div className="md:col-span-7">
+              {currentLesson && (
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="px-2 py-0.5 bg-[#7A2E2A] text-[#F6F2EA] text-[11px] font-mono font-medium">
+                    Target Video: {formatTimeRange(currentLesson.video_start_seconds, currentLesson.video_end_seconds)}
+                  </span>
+                  <span className="text-xs font-mono text-[#6B655B]">
+                    ({formatSegmentDuration(currentLesson.video_start_seconds, currentLesson.video_end_seconds)} segment)
+                  </span>
+                </div>
+              )}
+
               <h2 className="font-serif text-2xl md:text-3xl lg:text-[32px] font-normal text-[#1B1A17] mb-1.5 leading-snug">
                 {currentLesson ? `${currentLesson.order_index} — ${currentLesson.title}` : activeCourse.title}
               </h2>
@@ -275,8 +287,11 @@ export const Dashboard: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <span className="text-xs text-[#6B655B] font-mono">
-                        Video · {les.estimated_minutes} min
+                      <span className="text-xs text-[#6B655B] font-mono flex items-center gap-2">
+                        <span className="text-[#8C867D] bg-[#EFE9DD] px-1.5 py-0.5">
+                          {formatTimeRange(les.video_start_seconds, les.video_end_seconds)}
+                        </span>
+                        <span>Video · {les.estimated_minutes} min</span>
                       </span>
                     </Link>
                   );
@@ -296,8 +311,11 @@ export const Dashboard: React.FC = () => {
                         Upcoming
                       </span>
                     </div>
-                    <span className="text-xs text-[#8C867D] font-mono">
-                      Video · {les.estimated_minutes} min
+                    <span className="text-xs text-[#8C867D] font-mono flex items-center gap-2">
+                      <span className="bg-[#EFE9DD]/60 px-1.5 py-0.5">
+                        {formatTimeRange(les.video_start_seconds, les.video_end_seconds)}
+                      </span>
+                      <span>Video · {les.estimated_minutes} min</span>
                     </span>
                   </div>
                 );

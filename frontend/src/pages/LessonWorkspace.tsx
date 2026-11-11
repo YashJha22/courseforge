@@ -11,6 +11,8 @@ import { api } from '../services/api';
 import { LessonDetailResponse, QuizResponse, QuizResultResponse } from '../types';
 import { YouTubeEmbed } from '../components/YouTubeEmbed';
 import { PomodoroWidget } from '../components/PomodoroWidget';
+import { VideoSectionIndicator } from '../components/VideoSectionIndicator';
+import { formatTimestamp, formatTimeRange, formatSegmentDuration } from '../utils/format';
 
 export const LessonWorkspace: React.FC = () => {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
@@ -20,6 +22,7 @@ export const LessonWorkspace: React.FC = () => {
   const [lesson, setLesson] = useState<LessonDetailResponse | null>(null);
   const [activeTab, setActiveTab] = useState<'notes' | 'transcript' | 'my_notes' | 'practice' | 'quiz'>('notes');
   const [seekTimestamp, setSeekTimestamp] = useState<number | null>(null);
+  const [currentVideoTime, setCurrentVideoTime] = useState<number | null>(null);
   const [newPersonalNote, setNewPersonalNote] = useState('');
   const [quiz, setQuiz] = useState<QuizResponse | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, any>>({});
@@ -75,6 +78,7 @@ export const LessonWorkspace: React.FC = () => {
   };
 
   const handleTimeUpdate = (currentTime: number) => {
+    setCurrentVideoTime(currentTime);
     if (lesson && !lesson.is_completed && currentTime > 0) {
       const offset = lesson.video_start_seconds || 0;
       const lessonPlayedSec = Math.max(0, currentTime - offset);
@@ -166,13 +170,25 @@ export const LessonWorkspace: React.FC = () => {
         <div className="flex-1 py-8 px-8 md:px-12 overflow-y-auto space-y-6">
           {/* 16:9 Video Player */}
           {lesson.primary_video_id ? (
-            <div className="w-full aspect-video bg-[#1B1A17] border border-[#1B1A17]">
-              <YouTubeEmbed
-                videoId={lesson.primary_video_id}
+            <div className="space-y-3">
+              <div className="w-full aspect-video bg-[#1B1A17] border border-[#1B1A17]">
+                <YouTubeEmbed
+                  videoId={lesson.primary_video_id}
+                  startSeconds={lesson.video_start_seconds}
+                  endSeconds={lesson.video_end_seconds}
+                  seekToSeconds={seekTimestamp}
+                  onTimeUpdate={handleTimeUpdate}
+                />
+              </div>
+
+              {/* Target Video Segment Indicator */}
+              <VideoSectionIndicator
                 startSeconds={lesson.video_start_seconds}
                 endSeconds={lesson.video_end_seconds}
-                seekToSeconds={seekTimestamp}
-                onTimeUpdate={handleTimeUpdate}
+                currentTime={currentVideoTime}
+                onSeek={seekVideo}
+                onMarkComplete={handleToggleComplete}
+                isCompleted={lesson.is_completed}
               />
             </div>
           ) : (
@@ -183,6 +199,23 @@ export const LessonWorkspace: React.FC = () => {
 
           {/* Lesson Title & Duration */}
           <div>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <button
+                type="button"
+                onClick={() => seekVideo(lesson.video_start_seconds)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#7A2E2A] hover:bg-[#682622] text-[#F6F2EA] text-xs font-mono font-medium transition-colors cursor-pointer"
+                title="Click to jump video to lesson start timestamp"
+              >
+                <span>Target Video:</span>
+                <span className="font-semibold underline decoration-dotted">
+                  {formatTimeRange(lesson.video_start_seconds, lesson.video_end_seconds)}
+                </span>
+              </button>
+              <span className="text-xs font-mono text-[#6B655B]">
+                ({formatSegmentDuration(lesson.video_start_seconds, lesson.video_end_seconds)} tutorial segment)
+              </span>
+            </div>
+
             <h1 className="font-serif text-3xl md:text-4xl font-normal text-[#1B1A17] tracking-tight mb-1.5">
               {lesson.title}
             </h1>
@@ -443,31 +476,48 @@ export const LessonWorkspace: React.FC = () => {
         <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-[#E1DBD0] py-8 px-6 lg:px-8 space-y-8 flex-shrink-0">
           {/* Transcript List */}
           <div>
-            <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-4">
-              Transcript
-            </p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                Transcript
+              </p>
+              <span className="text-[10px] font-mono text-[#7A2E2A] bg-[#EFE9DD] px-1.5 py-0.5">
+                {formatTimeRange(lesson.video_start_seconds, lesson.video_end_seconds)}
+              </span>
+            </div>
 
-            <div className="space-y-4 max-h-[460px] overflow-y-auto pr-2">
+            <div className="space-y-3 max-h-[460px] overflow-y-auto pr-2">
               {lesson.transcript_chunks && lesson.transcript_chunks.length > 0 ? (
                 lesson.transcript_chunks.map((c, i) => {
                   const m = Math.floor(c.start_seconds / 60);
                   const s = Math.floor(c.start_seconds % 60);
                   const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-                  const isActive = seekTimestamp !== null && Math.abs(seekTimestamp - c.start_seconds) < 15;
+                  const activeTime = currentVideoTime !== null ? currentVideoTime : seekTimestamp;
+                  const isActive = activeTime !== null && Math.abs(activeTime - c.start_seconds) < 8;
+                  const isInSegment = c.start_seconds >= (lesson.video_start_seconds - 5) &&
+                    (!lesson.video_end_seconds || c.start_seconds <= (lesson.video_end_seconds + 5));
 
                   return (
                     <div
                       key={i}
                       onClick={() => seekVideo(c.start_seconds)}
-                      className="cursor-pointer group space-y-0.5"
+                      className={`cursor-pointer group space-y-0.5 p-1.5 transition-colors ${
+                        isInSegment ? 'bg-[#FAF8F4] border-l-2 border-[#7A2E2A]' : 'opacity-70'
+                      }`}
                     >
-                      <span className={`font-mono text-xs block transition-colors ${
-                        isActive ? 'text-[#7A2E2A] font-semibold' : 'text-[#6B655B] group-hover:text-[#1B1A17]'
-                      }`}>
-                        {formatted}
-                      </span>
+                      <div className="flex items-center justify-between">
+                        <span className={`font-mono text-xs block transition-colors ${
+                          isActive ? 'text-[#7A2E2A] font-bold' : 'text-[#6B655B] group-hover:text-[#1B1A17]'
+                        }`}>
+                          {formatted}
+                        </span>
+                        {isInSegment && (
+                          <span className="text-[9px] uppercase font-mono text-[#7A2E2A] tracking-wider">
+                            In Lesson
+                          </span>
+                        )}
+                      </div>
                       <p className={`font-serif text-sm leading-relaxed transition-colors ${
-                        isActive ? 'text-[#7A2E2A]' : 'text-[#262522] group-hover:text-[#1B1A17]'
+                        isActive ? 'text-[#7A2E2A] font-medium' : 'text-[#262522] group-hover:text-[#1B1A17]'
                       }`}>
                         {c.text}
                       </p>

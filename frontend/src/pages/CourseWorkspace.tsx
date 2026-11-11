@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { CourseDetailResponse, LearningPlanResponse } from '../types';
+import { formatTimeRange } from '../utils/format';
 
 export const CourseWorkspace: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -169,7 +170,9 @@ export const CourseWorkspace: React.FC = () => {
                       className="text-xs text-[#262522] hover:text-[#7A2E2A] flex justify-between py-1"
                     >
                       <span className="font-serif truncate">{l.title}</span>
-                      <span className="text-[#6B655B] ml-2 font-mono flex-shrink-0">{l.estimated_minutes}m</span>
+                      <span className="text-[#6B655B] ml-2 font-mono flex-shrink-0">
+                        {formatTimeRange(l.video_start_seconds, l.video_end_seconds)} · {l.estimated_minutes}m
+                      </span>
                     </Link>
                   ))}
                 </div>
@@ -233,9 +236,14 @@ export const CourseWorkspace: React.FC = () => {
                           to={`/courses/${course.id}/lessons/${les.id}`}
                           className="py-1.5 flex items-center justify-between text-xs group hover:opacity-80 transition"
                         >
-                          <span className="font-serif text-base text-[#1B1A17] group-hover:text-[#7A2E2A] transition-colors">
-                            {les.order_index} {les.title}
-                          </span>
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-serif text-base text-[#1B1A17] group-hover:text-[#7A2E2A] transition-colors">
+                              {les.order_index} {les.title}
+                            </span>
+                            <span className="text-[10px] font-mono text-[#8C867D] bg-[#EFE9DD] px-1.5 py-0.5">
+                              {formatTimeRange(les.video_start_seconds, les.video_end_seconds)}
+                            </span>
+                          </div>
                           <span className="text-xs text-[#6B655B] font-mono">
                             {les.is_completed ? 'Done' : `${les.estimated_minutes} min`}
                           </span>
