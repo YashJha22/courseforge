@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { PomodoroWidget } from './PomodoroWidget';
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -73,6 +74,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMob
               </NavLink>
             ))}
           </nav>
+
+          {/* Pomodoro Focus Timer */}
+          <div className="px-6 pt-8">
+            <PomodoroWidget />
+          </div>
         </div>
 
         {/* Bottom Bar: New course button */}

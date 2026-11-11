@@ -10,6 +10,7 @@ import {
 import { api } from '../services/api';
 import { LessonDetailResponse, QuizResponse, QuizResultResponse } from '../types';
 import { YouTubeEmbed } from '../components/YouTubeEmbed';
+import { PomodoroWidget } from '../components/PomodoroWidget';
 
 export const LessonWorkspace: React.FC = () => {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
@@ -139,6 +140,8 @@ export const LessonWorkspace: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-4 text-xs text-[#6B655B]">
+          <PomodoroWidget compact={true} />
+          <span>·</span>
           <Link
             to={`/tutor?courseId=${courseId}&lessonId=${lesson.id}`}
             className="hover:text-[#7A2E2A] text-[#7A2E2A] font-medium"
