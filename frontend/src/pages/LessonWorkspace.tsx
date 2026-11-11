@@ -139,8 +139,16 @@ export const LessonWorkspace: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-4 text-xs text-[#6B655B]">
+          <Link
+            to={`/tutor?courseId=${courseId}&lessonId=${lesson.id}`}
+            className="hover:text-[#7A2E2A] text-[#7A2E2A] font-medium"
+            title="Open AI Tutor with this lesson context"
+          >
+            Ask AI Tutor
+          </Link>
+          <span>·</span>
           <Link to={`/courses/${courseId}`} className="hover:text-[#1B1A17]">
-            Previous
+            Course Map
           </Link>
           <span>·</span>
           <button onClick={handleToggleComplete} className="hover:text-[#1B1A17] font-medium">
