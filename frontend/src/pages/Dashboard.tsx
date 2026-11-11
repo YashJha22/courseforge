@@ -9,6 +9,7 @@ export const Dashboard: React.FC = () => {
   const [courses, setCourses] = useState<CourseResponse[]>([]);
   const [activePlan, setActivePlan] = useState<LearningPlanResponse | null>(null);
   const [activeCourseDetails, setActiveCourseDetails] = useState<any>(null);
+  const [selectedDayNumber, setSelectedDayNumber] = useState<number | null>(null);
   const [dueRevision, setDueRevision] = useState<DueRevisionResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -43,6 +44,9 @@ export const Dashboard: React.FC = () => {
 
   // Active day in roadmap: first incomplete day or day 1
   const todayDay = activePlan?.days?.find(d => !d.is_completed) || activePlan?.days?.[0];
+  const displayedDay = (activePlan?.days && selectedDayNumber)
+    ? activePlan.days.find(d => d.day_number === selectedDayNumber) || todayDay
+    : todayDay;
 
   // Dynamic greeting based on current hour
   const hour = new Date().getHours();
@@ -201,21 +205,50 @@ export const Dashboard: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pt-4">
         {/* Left Column: Today's Plan */}
         <div className="md:col-span-7 space-y-2">
-          <div className="pb-2 border-b border-[#E1DBD0] flex items-center justify-between">
-            {activePlan && todayDay ? (
-              <span className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
-                Today · Day {todayDay.day_number} of {activePlan.total_days} · {Math.floor(todayDay.estimated_minutes / 60)}h {todayDay.estimated_minutes % 60}m
-              </span>
+          <div className="pb-2 border-b border-[#E1DBD0] flex flex-wrap items-center justify-between gap-3">
+            {activePlan && displayedDay ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                  Day {displayedDay.day_number} of {activePlan.total_days} · {Math.floor(displayedDay.estimated_minutes / 60) > 0 ? `${Math.floor(displayedDay.estimated_minutes / 60)}h ` : ''}{displayedDay.estimated_minutes % 60}m
+                </span>
+                {activeCourse && (
+                  <span className="text-[10px] uppercase font-mono text-[#8C867D]">
+                    (Course Total: {Math.floor(activeCourse.total_duration_seconds / 3600) > 0 ? `${Math.floor(activeCourse.total_duration_seconds / 3600)}h ` : ''}{Math.round((activeCourse.total_duration_seconds % 3600) / 60)}m)
+                  </span>
+                )}
+              </div>
             ) : (
               <span className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
-                Today's Schedule
+                Study Schedule
               </span>
+            )}
+
+            {/* Plan Day Selector Tabs */}
+            {activePlan?.days && activePlan.days.length > 1 && (
+              <div className="flex items-center gap-1.5">
+                {activePlan.days.map((d) => {
+                  const isSelected = (selectedDayNumber || todayDay?.day_number) === d.day_number;
+                  return (
+                    <button
+                      key={d.day_number}
+                      onClick={() => setSelectedDayNumber(d.day_number)}
+                      className={`text-[10px] uppercase tracking-wider font-mono px-2 py-0.5 border transition-colors ${
+                        isSelected
+                          ? 'border-[#7A2E2A] text-[#7A2E2A] bg-[#7A2E2A]/5 font-semibold'
+                          : 'border-[#E1DBD0] text-[#6B655B] hover:border-[#BCB7AE]'
+                      }`}
+                    >
+                      Day {d.day_number} ({d.estimated_minutes}m)
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
 
           <div className="divide-y divide-[#E1DBD0]/70">
-            {todayDay && todayDay.lessons && todayDay.lessons.length > 0 ? (
-              todayDay.lessons.map((les) => {
+            {displayedDay && displayedDay.lessons && displayedDay.lessons.length > 0 ? (
+              displayedDay.lessons.map((les) => {
                 const isCompleted = les.is_completed;
                 const isCurrent = !isCompleted && les.id === firstUncompletedId;
                 const isAccessible = isCompleted || isCurrent || (!firstUncompletedId && isCompleted);
