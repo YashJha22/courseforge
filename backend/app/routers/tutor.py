@@ -22,7 +22,13 @@ async def chat_with_tutor(req: TutorChatRequest, db: Session = Depends(get_db)):
     # Conversation tracking & initial message recording
     try:
         conv_id = req.conversation_id
-        if not conv_id:
+        conv = None
+        if conv_id:
+            conv = db.query(TutorConversation).filter(TutorConversation.id == conv_id).first()
+            if conv and req.lesson_id and not conv.lesson_id:
+                conv.lesson_id = req.lesson_id
+
+        if not conv:
             conv = TutorConversation(
                 course_id=course.id,
                 lesson_id=req.lesson_id,
@@ -32,7 +38,13 @@ async def chat_with_tutor(req: TutorChatRequest, db: Session = Depends(get_db)):
             db.flush()
             conv_id = conv.id
 
-        # Record user message
+        # Load prior messages for conversational memory
+        prior_messages = db.query(TutorMessage).filter(
+            TutorMessage.conversation_id == conv_id
+        ).order_by(TutorMessage.created_at.asc()).all()
+        history_list = [{"role": m.role, "content": m.content} for m in prior_messages]
+
+        # Record current user message
         user_msg = TutorMessage(
             conversation_id=conv_id,
             role="user",
@@ -46,12 +58,14 @@ async def chat_with_tutor(req: TutorChatRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Failed to record student message: {str(e)}")
 
     # Perform RAG retrieval and generate answer without holding an open database write transaction
+    target_lesson_id = req.lesson_id or (conv.lesson_id if conv else None)
     tutor_result = await RAGService.answer_tutor_query(
         db=db,
         course=course,
         query=req.message,
-        lesson_id=req.lesson_id,
-        mode=req.mode
+        lesson_id=target_lesson_id,
+        mode=req.mode,
+        conversation_history=history_list
     )
 
     reply_text = tutor_result.get("reply", "I was unable to formulate a response.")
@@ -75,6 +89,7 @@ async def chat_with_tutor(req: TutorChatRequest, db: Session = Depends(get_db)):
         Citation(
             video_id=c.get("video_id"),
             video_title=c.get("video_title"),
+            lesson_id=c.get("lesson_id") or target_lesson_id,
             timestamp_seconds=c.get("timestamp_seconds"),
             timestamp_formatted=c.get("timestamp_formatted"),
             snippet=c.get("snippet")
