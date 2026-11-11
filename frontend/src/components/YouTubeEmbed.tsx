@@ -43,12 +43,15 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
 
       playerRef.current = new window.YT.Player(containerRef.current, {
         videoId: videoId,
+        width: '100%',
+        height: '100%',
         playerVars: {
           start: Math.floor(startSeconds),
           end: endSeconds ? Math.floor(endSeconds) : undefined,
           autoplay: 0,
           rel: 0,
           modestbranding: 1,
+          playsinline: 1,
         },
         events: {
           onReady: () => {
@@ -112,7 +115,7 @@ export const YouTubeEmbed: React.FC<YouTubeEmbedProps> = ({
   }, [onTimeUpdate]);
 
   return (
-    <div className="w-full aspect-video rounded-none overflow-hidden bg-black/90 border border-[#1B1A17] shadow-md">
+    <div className="w-full aspect-video rounded-none overflow-hidden bg-black border border-[#1B1A17] shadow-sm relative [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:absolute [&_iframe]:inset-0">
       <div ref={containerRef} className="w-full h-full" />
     </div>
   );

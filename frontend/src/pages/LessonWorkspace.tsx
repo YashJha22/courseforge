@@ -8,11 +8,9 @@ import {
   Check
 } from 'lucide-react';
 import { api } from '../services/api';
-import { LessonDetailResponse, QuizResponse, QuizResultResponse } from '../types';
+import { LessonDetailResponse, QuizResponse, QuizResultResponse, CourseDetailResponse } from '../types';
 import { YouTubeEmbed } from '../components/YouTubeEmbed';
-import { PomodoroWidget } from '../components/PomodoroWidget';
-import { VideoSectionIndicator } from '../components/VideoSectionIndicator';
-import { formatTimestamp, formatTimeRange, formatSegmentDuration } from '../utils/format';
+import { formatTimestamp, formatTimeRange } from '../utils/format';
 
 export const LessonWorkspace: React.FC = () => {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
@@ -20,7 +18,9 @@ export const LessonWorkspace: React.FC = () => {
   const lesId = parseInt(lessonId || '0', 10);
 
   const [lesson, setLesson] = useState<LessonDetailResponse | null>(null);
+  const [courseDetail, setCourseDetail] = useState<CourseDetailResponse | null>(null);
   const [activeTab, setActiveTab] = useState<'notes' | 'transcript' | 'my_notes' | 'practice' | 'quiz'>('notes');
+  const [sidebarTab, setSidebarTab] = useState<'transcript' | 'curriculum'>('transcript');
   const [seekTimestamp, setSeekTimestamp] = useState<number | null>(null);
   const [currentVideoTime, setCurrentVideoTime] = useState<number | null>(null);
   const [newPersonalNote, setNewPersonalNote] = useState('');
@@ -35,10 +35,14 @@ export const LessonWorkspace: React.FC = () => {
     api.getLessonDetail(lesId)
       .then(data => {
         setLesson(data);
-        return api.getLessonQuiz(lesId).catch(() => null);
+        return Promise.all([
+          api.getLessonQuiz(lesId).catch(() => null),
+          api.getCourseDetail(data.course_id || courseId).catch(() => null)
+        ]);
       })
-      .then(qData => {
+      .then(([qData, cData]) => {
         setQuiz(qData);
+        if (cData) setCourseDetail(cData);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -50,7 +54,7 @@ export const LessonWorkspace: React.FC = () => {
       setQuizAnswers({});
       fetchLesson();
     }
-  }, [lesId]);
+  }, [lesId, courseId]);
 
   if (loading || !lesson) {
     return (
@@ -60,10 +64,32 @@ export const LessonWorkspace: React.FC = () => {
     );
   }
 
+  // Derive lesson order and navigation from course curriculum
+  const allLessons = courseDetail?.modules?.flatMap((m) =>
+    m.lessons.map(l => ({ ...l, moduleOrder: m.order_index, moduleTitle: m.title }))
+  ) || [];
+
+  const currentIndex = allLessons.findIndex(l => l.id === lesId);
+  const prevLesson = currentIndex > 0 ? allLessons[currentIndex - 1] : null;
+  const nextLesson = currentIndex >= 0 && currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null;
+
+  const completedCount = allLessons.filter(l => l.is_completed).length;
+  const totalCount = allLessons.length;
+  const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
   const handleToggleComplete = async () => {
     try {
       const res = await api.toggleLessonComplete(lesson.id);
       setLesson(prev => prev ? { ...prev, is_completed: res.is_completed } : null);
+      if (courseDetail) {
+        setCourseDetail(prev => prev ? {
+          ...prev,
+          modules: prev.modules.map(mod => ({
+            ...mod,
+            lessons: mod.lessons.map(l => l.id === lesson.id ? { ...l, is_completed: res.is_completed } : l)
+          }))
+        } : null);
+      }
       if (res.is_completed) {
         const totalSec = lesson.video_end_seconds && lesson.video_end_seconds > lesson.video_start_seconds
           ? lesson.video_end_seconds - lesson.video_start_seconds
@@ -83,15 +109,6 @@ export const LessonWorkspace: React.FC = () => {
       const offset = lesson.video_start_seconds || 0;
       const lessonPlayedSec = Math.max(0, currentTime - offset);
       localStorage.setItem(`courseforge_playback_${lesson.id}`, String(lessonPlayedSec));
-    }
-  };
-
-  const handleToggleBookmark = async () => {
-    try {
-      const res = await api.toggleBookmark(lesson.id, lesson.video_start_seconds, lesson.title);
-      setLesson(prev => prev ? { ...prev, is_bookmarked: res.is_bookmarked } : null);
-    } catch (err: any) {
-      alert(err.message || 'Failed to update bookmark');
     }
   };
 
@@ -128,67 +145,81 @@ export const LessonWorkspace: React.FC = () => {
     setSeekTimestamp(seconds);
   };
 
-  const romanNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-  const moduleRoman = 'III';
-
   return (
-    <div className="min-h-screen bg-[#F6F2EA] flex flex-col">
-      {/* Top Header Breadcrumb */}
-      <header className="h-14 border-b border-[#E1DBD0] bg-[#F6F2EA] flex items-center justify-between px-8 md:px-14 flex-shrink-0 z-20">
-        <div className="flex items-center gap-2 text-xs text-[#6B655B] font-serif">
-          <Link to="/" className="hover:text-[#1B1A17]">CourseForge</Link>
-          <span>/</span>
-          <Link to={`/courses/${courseId}`} className="hover:text-[#1B1A17]">{lesson.course_title}</Link>
-          <span>/</span>
-          <span>{lesson.module_title || `Module ${lesson.module_id}`}</span>
+    <div className="min-h-screen lg:h-screen flex flex-col bg-[#F6F2EA] overflow-y-auto lg:overflow-hidden">
+      {/* Top Header Breadcrumb & Controls (matching Lesson workspace.png) */}
+      <header className="min-h-14 py-2 border-b border-[#E1DBD0] bg-[#F6F2EA] flex flex-wrap items-center justify-between px-4 sm:px-6 md:px-12 flex-shrink-0 z-20 gap-2">
+        <div className="flex items-center gap-2 text-xs text-[#6B655B] font-serif truncate max-w-full sm:max-w-[50%]">
+          <Link to="/" className="hover:text-[#1B1A17] flex-shrink-0">CourseForge</Link>
+          <span className="flex-shrink-0">/</span>
+          <Link to={`/courses/${courseId}`} className="hover:text-[#1B1A17] truncate">{lesson.course_title}</Link>
+          <span className="flex-shrink-0">/</span>
+          <span className="truncate">{lesson.module_title || `Module ${lesson.module_id}`}</span>
         </div>
 
-        <div className="flex items-center gap-4 text-xs text-[#6B655B]">
-          <PomodoroWidget compact={true} />
+        <div className="flex items-center gap-3 md:gap-4 text-xs text-[#6B655B] flex-shrink-0 font-serif">
+          {prevLesson ? (
+            <Link
+              to={`/courses/${courseId}/lessons/${prevLesson.id}`}
+              className="hover:text-[#1B1A17] transition-colors"
+              title={`Previous: ${prevLesson.title}`}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span className="text-[#BCB7AE] cursor-default">Previous</span>
+          )}
+
           <span>·</span>
+
+          {nextLesson ? (
+            <Link
+              to={`/courses/${courseId}/lessons/${nextLesson.id}`}
+              className="hover:text-[#7A2E2A] text-[#1B1A17] font-medium transition-colors"
+              title={`Next: ${nextLesson.title}`}
+            >
+              Next lesson
+            </Link>
+          ) : (
+            <span className="text-[#BCB7AE] cursor-default">Next lesson</span>
+          )}
+
+          <span>·</span>
+
+          <button
+            onClick={handleToggleComplete}
+            className={`font-medium transition-colors ${
+              lesson.is_completed ? 'text-[#2D5A43]' : 'hover:text-[#1B1A17]'
+            }`}
+          >
+            {lesson.is_completed ? 'Completed' : 'Mark complete'}
+          </button>
+
+          <span>·</span>
+
           <Link
             to={`/tutor?courseId=${courseId}&lessonId=${lesson.id}`}
-            className="hover:text-[#7A2E2A] text-[#7A2E2A] font-medium"
+            className="hover:text-[#7A2E2A] text-[#7A2E2A] font-medium transition-colors hidden sm:inline"
             title="Open AI Tutor with this lesson context"
           >
             Ask AI Tutor
           </Link>
-          <span>·</span>
-          <Link to={`/courses/${courseId}`} className="hover:text-[#1B1A17]">
-            Course Map
-          </Link>
-          <span>·</span>
-          <button onClick={handleToggleComplete} className="hover:text-[#1B1A17] font-medium">
-            {lesson.is_completed ? 'Completed' : 'Mark complete'}
-          </button>
         </div>
       </header>
 
       {/* Main Dual-Column Content */}
-      <div className="flex-1 flex flex-col lg:flex-row max-w-7xl mx-auto w-full">
-        {/* Left / Center Main Area */}
-        <div className="flex-1 py-8 px-8 md:px-12 overflow-y-auto space-y-6">
+      <div className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden max-w-7xl mx-auto w-full">
+        {/* Left / Center Main Area: Video Player & Reading Notes */}
+        <div className="flex-1 py-6 md:py-8 px-4 sm:px-6 md:px-12 lg:overflow-y-auto space-y-6">
           {/* 16:9 Video Player */}
           {lesson.primary_video_id ? (
-            <div className="space-y-3">
-              <div className="w-full aspect-video bg-[#1B1A17] border border-[#1B1A17]">
-                <YouTubeEmbed
-                  videoId={lesson.primary_video_id}
-                  startSeconds={lesson.video_start_seconds}
-                  endSeconds={lesson.video_end_seconds}
-                  seekToSeconds={seekTimestamp}
-                  onTimeUpdate={handleTimeUpdate}
-                />
-              </div>
-
-              {/* Target Video Segment Indicator */}
-              <VideoSectionIndicator
+            <div className="w-full aspect-video bg-black border border-[#1B1A17]">
+              <YouTubeEmbed
+                videoId={lesson.primary_video_id}
                 startSeconds={lesson.video_start_seconds}
                 endSeconds={lesson.video_end_seconds}
-                currentTime={currentVideoTime}
-                onSeek={seekVideo}
-                onMarkComplete={handleToggleComplete}
-                isCompleted={lesson.is_completed}
+                seekToSeconds={seekTimestamp}
+                onTimeUpdate={handleTimeUpdate}
               />
             </div>
           ) : (
@@ -197,30 +228,28 @@ export const LessonWorkspace: React.FC = () => {
             </div>
           )}
 
-          {/* Lesson Title & Duration */}
+          {/* Lesson Title & Subtitle with Timestamps */}
           <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <button
-                type="button"
-                onClick={() => seekVideo(lesson.video_start_seconds)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#7A2E2A] hover:bg-[#682622] text-[#F6F2EA] text-xs font-mono font-medium transition-colors cursor-pointer"
-                title="Click to jump video to lesson start timestamp"
-              >
-                <span>Target Video:</span>
-                <span className="font-semibold underline decoration-dotted">
-                  {formatTimeRange(lesson.video_start_seconds, lesson.video_end_seconds)}
-                </span>
-              </button>
-              <span className="text-xs font-mono text-[#6B655B]">
-                ({formatSegmentDuration(lesson.video_start_seconds, lesson.video_end_seconds)} tutorial segment)
-              </span>
-            </div>
-
-            <h1 className="font-serif text-3xl md:text-4xl font-normal text-[#1B1A17] tracking-tight mb-1.5">
+            <h1 className="font-serif text-3xl md:text-4xl font-normal text-[#1B1A17] tracking-tight mb-2">
               {lesson.title}
             </h1>
-            <p className="text-xs text-[#6B655B]">
-              Lesson {lesson.order_index} · {lesson.estimated_minutes} minutes · Reading {Math.max(3, Math.round(lesson.estimated_minutes / 4))} min
+            <p className="text-xs text-[#6B655B] font-serif flex flex-wrap items-center gap-1.5">
+              <span>Lesson {lesson.order_index} · {lesson.estimated_minutes} minutes</span>
+              {lesson.video_start_seconds !== undefined && (
+                <>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={() => seekVideo(lesson.video_start_seconds)}
+                    className="font-mono text-[#7A2E2A] hover:underline cursor-pointer"
+                    title="Seek video to lesson start"
+                  >
+                    [{formatTimeRange(lesson.video_start_seconds, lesson.video_end_seconds)}]
+                  </button>
+                </>
+              )}
+              <span>·</span>
+              <span>Reading {Math.max(3, Math.round(lesson.estimated_minutes / 4))} min</span>
             </p>
           </div>
 
@@ -318,6 +347,33 @@ export const LessonWorkspace: React.FC = () => {
             </div>
           )}
 
+          {/* Tab Content: Transcript in main body */}
+          {activeTab === 'transcript' && (
+            <div className="space-y-4 pt-2">
+              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+                Full Lesson Transcript
+              </p>
+              <div className="space-y-3 font-serif">
+                {lesson.transcript_chunks && lesson.transcript_chunks.length > 0 ? (
+                  lesson.transcript_chunks.map((c, i) => (
+                    <div
+                      key={i}
+                      onClick={() => seekVideo(c.start_seconds)}
+                      className="p-3 bg-[#EFE9DD]/50 hover:bg-[#EFE9DD] border border-[#E1DBD0] transition cursor-pointer flex gap-3 text-sm"
+                    >
+                      <span className="font-mono text-xs text-[#7A2E2A] flex-shrink-0">
+                        [{formatTimestamp(c.start_seconds)}]
+                      </span>
+                      <p className="text-[#262522]">{c.text}</p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-xs text-[#6B655B] italic">No transcript chunks recorded for this segment.</p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Tab Content: Practice */}
           {activeTab === 'practice' && (
             <div className="space-y-4 pt-2">
@@ -336,7 +392,7 @@ export const LessonWorkspace: React.FC = () => {
               ) : (
                 <div className="p-5 bg-[#EFE9DD] border border-[#E1DBD0]">
                   <p className="font-serif text-base text-[#1B1A17]">
-                    Declare a common pagination dependency with skip and limit parameters and apply it to a test endpoint.
+                    Declare a common dependency function and apply it to a test endpoint.
                   </p>
                 </div>
               )}
@@ -472,91 +528,163 @@ export const LessonWorkspace: React.FC = () => {
           )}
         </div>
 
-        {/* Right Sidebar: Transcript & Bookmarks (matching design) */}
-        <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-[#E1DBD0] py-8 px-6 lg:px-8 space-y-8 flex-shrink-0">
-          {/* Transcript List */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B]">
+        {/* Right Sidebar: Dual Tabs (TRANSCRIPT & CURRICULUM) */}
+        <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-[#E1DBD0] flex flex-col flex-shrink-0 bg-[#F6F2EA] lg:overflow-hidden">
+          {/* Sidebar Tab Switcher */}
+          <div className="flex items-center border-b border-[#E1DBD0] text-[11px] uppercase font-mono tracking-wider flex-shrink-0 px-4 sm:px-6 pt-5 pb-2 justify-between">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setSidebarTab('transcript')}
+                className={`transition-colors pb-1 ${
+                  sidebarTab === 'transcript'
+                    ? 'text-[#7A2E2A] border-b-2 border-[#7A2E2A] font-semibold'
+                    : 'text-[#6B655B] hover:text-[#1B1A17]'
+                }`}
+              >
                 Transcript
-              </p>
-              <span className="text-[10px] font-mono text-[#7A2E2A] bg-[#EFE9DD] px-1.5 py-0.5">
-                {formatTimeRange(lesson.video_start_seconds, lesson.video_end_seconds)}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarTab('curriculum')}
+                className={`transition-colors pb-1 ${
+                  sidebarTab === 'curriculum'
+                    ? 'text-[#7A2E2A] border-b-2 border-[#7A2E2A] font-semibold'
+                    : 'text-[#6B655B] hover:text-[#1B1A17]'
+                }`}
+              >
+                Curriculum
+              </button>
+            </div>
+            {sidebarTab === 'transcript' && lesson.video_start_seconds !== undefined && (
+              <span className="text-[10px] text-[#8C867D]">
+                {formatTimestamp(lesson.video_start_seconds)} – {formatTimestamp(lesson.video_end_seconds)}
               </span>
-            </div>
-
-            <div className="space-y-3 max-h-[460px] overflow-y-auto pr-2">
-              {lesson.transcript_chunks && lesson.transcript_chunks.length > 0 ? (
-                lesson.transcript_chunks.map((c, i) => {
-                  const m = Math.floor(c.start_seconds / 60);
-                  const s = Math.floor(c.start_seconds % 60);
-                  const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-                  const activeTime = currentVideoTime !== null ? currentVideoTime : seekTimestamp;
-                  const isActive = activeTime !== null && Math.abs(activeTime - c.start_seconds) < 8;
-                  const isInSegment = c.start_seconds >= (lesson.video_start_seconds - 5) &&
-                    (!lesson.video_end_seconds || c.start_seconds <= (lesson.video_end_seconds + 5));
-
-                  return (
-                    <div
-                      key={i}
-                      onClick={() => seekVideo(c.start_seconds)}
-                      className={`cursor-pointer group space-y-0.5 p-1.5 transition-colors ${
-                        isInSegment ? 'bg-[#FAF8F4] border-l-2 border-[#7A2E2A]' : 'opacity-70'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className={`font-mono text-xs block transition-colors ${
-                          isActive ? 'text-[#7A2E2A] font-bold' : 'text-[#6B655B] group-hover:text-[#1B1A17]'
-                        }`}>
-                          {formatted}
-                        </span>
-                        {isInSegment && (
-                          <span className="text-[9px] uppercase font-mono text-[#7A2E2A] tracking-wider">
-                            In Lesson
-                          </span>
-                        )}
-                      </div>
-                      <p className={`font-serif text-sm leading-relaxed transition-colors ${
-                        isActive ? 'text-[#7A2E2A] font-medium' : 'text-[#262522] group-hover:text-[#1B1A17]'
-                      }`}>
-                        {c.text}
-                      </p>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="space-y-4 text-xs">
-                  <div>
-                    <span className="font-mono text-xs text-[#6B655B] block">04:12</span>
-                    <p className="font-serif text-sm text-[#262522]">So what is a dependency, really? Just a function.</p>
-                  </div>
-                  <div>
-                    <span className="font-mono text-xs text-[#7A2E2A] block font-semibold">09:06</span>
-                    <p className="font-serif text-sm text-[#7A2E2A]">Depends tells FastAPI to call it for you, per request.</p>
-                  </div>
-                  <div>
-                    <span className="font-mono text-xs text-[#6B655B] block">14:40</span>
-                    <p className="font-serif text-sm text-[#262522]">Now let us share a database session across routes.</p>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
           </div>
 
-          {/* Bookmarks */}
-          <div className="pt-2">
-            <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-3">
-              Bookmarks
-            </p>
-            <div className="space-y-2">
-              <div
-                onClick={() => seekVideo(1050)}
-                className="flex items-center justify-between text-xs cursor-pointer hover:opacity-80 transition"
-              >
-                <span className="font-serif text-sm text-[#1B1A17]">Sub-dependencies</span>
-                <span className="font-mono text-xs text-[#6B655B]">17:30</span>
+          {/* Sidebar Scrollable Body */}
+          <div className="lg:flex-1 lg:overflow-y-auto p-4 sm:p-6 space-y-6">
+            {sidebarTab === 'transcript' ? (
+              <>
+                {/* Transcript List */}
+                <div className="space-y-4">
+                  {lesson.transcript_chunks && lesson.transcript_chunks.length > 0 ? (
+                    lesson.transcript_chunks.map((c, i) => {
+                      const m = Math.floor(c.start_seconds / 60);
+                      const s = Math.floor(c.start_seconds % 60);
+                      const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                      const activeTime = currentVideoTime !== null ? currentVideoTime : seekTimestamp;
+                      const isActive = activeTime !== null && Math.abs(activeTime - c.start_seconds) < 8;
+
+                      return (
+                        <div
+                          key={i}
+                          onClick={() => seekVideo(c.start_seconds)}
+                          className="cursor-pointer group space-y-0.5"
+                        >
+                          <span className={`font-mono text-xs block transition-colors ${
+                            isActive ? 'text-[#7A2E2A] font-semibold' : 'text-[#6B655B] group-hover:text-[#1B1A17]'
+                          }`}>
+                            {formatted}
+                          </span>
+                          <p className={`font-serif text-sm leading-relaxed transition-colors ${
+                            isActive ? 'text-[#7A2E2A]' : 'text-[#262522] group-hover:text-[#1B1A17]'
+                          }`}>
+                            {c.text}
+                          </p>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="space-y-4 text-xs font-serif text-[#6B655B]">
+                      <p>Transcript segments synchronized with playback.</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Bookmarks Section */}
+                <div className="pt-4 border-t border-[#E1DBD0]">
+                  <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-3">
+                    Bookmarks
+                  </p>
+                  <div className="space-y-2">
+                    <div
+                      onClick={() => seekVideo(lesson.video_start_seconds)}
+                      className="flex items-center justify-between text-xs cursor-pointer hover:opacity-80 transition"
+                    >
+                      <span className="font-serif text-sm text-[#1B1A17]">{lesson.title}</span>
+                      <span className="font-mono text-xs text-[#6B655B]">{formatTimestamp(lesson.video_start_seconds)}</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* Curriculum / Modules & Lessons */
+              <div className="space-y-6">
+                {/* Course Progress Indicator */}
+                <div className="space-y-2 pb-4 border-b border-[#E1DBD0]">
+                  <div className="flex justify-between items-center text-xs font-serif">
+                    <span className="text-[#1B1A17] font-medium">Course Progress</span>
+                    <span className="text-[#6B655B] font-mono">{progressPct}%</span>
+                  </div>
+                  <div className="w-full bg-[#E1DBD0] h-[2px]">
+                    <div
+                      className="bg-[#7A2E2A] h-[2px] transition-all duration-300"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#6B655B] font-serif">
+                    {completedCount} of {totalCount} lessons completed
+                  </p>
+                </div>
+
+                {/* Modules & Lessons Hierarchy */}
+                {courseDetail?.modules && courseDetail.modules.length > 0 ? (
+                  courseDetail.modules.map((mod) => (
+                    <div key={mod.id} className="space-y-2">
+                      <p className="text-[10px] uppercase font-mono tracking-wider text-[#6B655B] font-medium">
+                        Module {mod.order_index}: {mod.title}
+                      </p>
+                      <div className="space-y-1">
+                        {mod.lessons.map(les => {
+                          const isCurrent = les.id === lesId;
+                          return (
+                            <Link
+                              key={les.id}
+                              to={`/courses/${courseId}/lessons/${les.id}`}
+                              className={`p-2 flex items-center justify-between text-xs transition block ${
+                                isCurrent
+                                  ? 'bg-[#EFE9DD] border-l-2 border-[#7A2E2A] text-[#7A2E2A] font-semibold'
+                                  : 'hover:bg-[#EFE9DD]/50 text-[#262522]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0 pr-2">
+                                <span className="font-mono text-[11px] text-[#6B655B] flex-shrink-0">
+                                  {les.order_index}.
+                                </span>
+                                <span className="font-serif truncate">{les.title}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 flex-shrink-0 text-[10px] font-mono">
+                                {les.is_completed ? (
+                                  <span className="text-[#2D5A43] font-medium">Done</span>
+                                ) : isCurrent ? (
+                                  <span className="text-[#7A2E2A] font-medium">Current</span>
+                                ) : (
+                                  <span className="text-[#8C867D]">{les.estimated_minutes}m</span>
+                                )}
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-xs text-[#6B655B] font-serif">Loading course curriculum...</p>
+                )}
               </div>
-            </div>
+            )}
           </div>
         </aside>
       </div>
