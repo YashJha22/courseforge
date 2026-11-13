@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { SettingsResponse } from '../types';
+import { useSEO } from '../hooks/useSEO';
 
 export const Settings: React.FC = () => {
+  useSEO({
+    title: 'Settings — CourseForge',
+    description: 'Manage AI models, provider credentials, and speech recognition settings.',
+  });
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [ollamaUrl, setOllamaUrl] = useState('');
   const [selectedModel, setSelectedModel] = useState('');

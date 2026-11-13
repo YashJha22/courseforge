@@ -2,8 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { CourseResponse, CourseDetailResponse, Citation } from '../types';
+import { useSEO } from '../hooks/useSEO';
 
 export const AITutor: React.FC = () => {
+  useSEO({
+    title: 'AI Tutor — CourseForge',
+    description: 'Ask questions, review concepts with timestamp citations, and test your retention with adaptive quizzes.',
+  });
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 

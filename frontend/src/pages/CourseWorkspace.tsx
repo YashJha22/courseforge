@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { CourseDetailResponse, LearningPlanResponse } from '../types';
 import { formatTimeRange } from '../utils/format';
+import { useSEO } from '../hooks/useSEO';
 
 export const CourseWorkspace: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -13,6 +14,11 @@ export const CourseWorkspace: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'plan' | 'syllabus'>('overview');
   const [expandedModuleId, setExpandedModuleId] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+
+  useSEO({
+    title: course ? `${course.title} — CourseForge` : 'Course Overview — CourseForge',
+    description: course?.description || 'Study this course with structured modules, timestamped lessons, and AI tutoring.',
+  });
 
   useEffect(() => {
     if (!courseId) return;

@@ -11,6 +11,7 @@ import { api } from '../services/api';
 import { LessonDetailResponse, QuizResponse, QuizResultResponse, CourseDetailResponse } from '../types';
 import { YouTubeEmbed } from '../components/YouTubeEmbed';
 import { formatTimestamp, formatTimeRange } from '../utils/format';
+import { useSEO } from '../hooks/useSEO';
 
 export const LessonWorkspace: React.FC = () => {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
@@ -29,6 +30,11 @@ export const LessonWorkspace: React.FC = () => {
   const [quizResult, setQuizResult] = useState<QuizResultResponse | null>(null);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  useSEO({
+    title: lesson ? `${lesson.title} — ${courseDetail?.title || 'CourseForge'}` : 'Lesson Workspace — CourseForge',
+    description: lesson?.summary || 'Interactive lesson workspace with video player, synchronized transcript, notes, and quiz.',
+  });
 
   const fetchLesson = () => {
     setLoading(true);

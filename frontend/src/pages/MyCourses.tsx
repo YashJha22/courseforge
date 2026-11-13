@@ -3,8 +3,13 @@ import { Link } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { CourseResponse } from '../types';
+import { useSEO } from '../hooks/useSEO';
 
 export const MyCourses: React.FC = () => {
+  useSEO({
+    title: 'My Courses — CourseForge',
+    description: 'Explore all your generated courses, view overall progress, and continue learning.',
+  });
   const [courses, setCourses] = useState<CourseResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');

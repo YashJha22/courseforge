@@ -3,8 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import { InspectURLResponse, SettingsResponse } from '../types';
+import { useSEO } from '../hooks/useSEO';
 
 export const CreateCourse: React.FC = () => {
+  useSEO({
+    title: 'Create Course — CourseForge',
+    description: 'Transform any YouTube video or playlist into a structured, timestamped curriculum with AI-generated notes.',
+  });
   const navigate = useNavigate();
   const [url, setUrl] = useState('');
   const [inspecting, setInspecting] = useState(false);

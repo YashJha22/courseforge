@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { DueRevisionResponse } from '../types';
+import { useSEO } from '../hooks/useSEO';
 
 export const Revision: React.FC = () => {
+  useSEO({
+    title: 'Revision & Spaced Repetition — CourseForge',
+    description: 'Review due flashcards and solidify long-term retention using the SuperMemo SM-2 spaced repetition algorithm.',
+  });
   const [data, setData] = useState<DueRevisionResponse | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);

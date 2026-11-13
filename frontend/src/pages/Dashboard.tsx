@@ -4,8 +4,13 @@ import { Play } from 'lucide-react';
 import { api } from '../services/api';
 import { CourseResponse, UserStatsResponse, LearningPlanResponse, DueRevisionResponse } from '../types';
 import { formatTimeRange, formatSegmentDuration } from '../utils/format';
+import { useSEO } from '../hooks/useSEO';
 
 export const Dashboard: React.FC = () => {
+  useSEO({
+    title: 'Dashboard — CourseForge',
+    description: 'Track your personalized daily study plan, learning streak, and course progress.',
+  });
   const [stats, setStats] = useState<UserStatsResponse | null>(null);
   const [courses, setCourses] = useState<CourseResponse[]>([]);
   const [activePlan, setActivePlan] = useState<LearningPlanResponse | null>(null);
