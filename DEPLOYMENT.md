@@ -114,3 +114,62 @@ docker run -p 8000:8000 -e ALLOWED_HOSTS="*" -e PORT=8000 courseforge:latest
 ```
 
 Then visit [http://localhost:8000](http://localhost:8000) to test the live production build.
+
+---
+
+## Getting Your Deployed Site Indexed on Google Search 🔍
+
+CourseForge comes with **full search-engine optimization (SEO)** and automated Google Search Console verification built-in.
+
+### Built-in SEO Capabilities
+- **Dynamic XML Sitemap (`/sitemap.xml`)**: Automatically lists all public pages, generated courses, and lessons with last-modified timestamps for Googlebot.
+- **Search Engine Directive (`/robots.txt`)**: Allows search crawlers to index your courses while keeping internal API routes private.
+- **Automated Google Site Verification (`/google*.html`)**: Responds with valid Google verification tokens automatically without requiring manual file uploads.
+- **Schema.org Structured Data (JSON-LD)**: Tells Google your site is an educational learning web application, enabling rich search snippets.
+- **Social Previews (Open Graph & Twitter Cards)**: Delivers clean title and description previews when links are shared.
+- **Dynamic Page Titles**: Automatically sets browser titles (e.g., `Lesson Title — Course Title — CourseForge`) as learners navigate.
+
+### Step-by-Step Guide to Appear in Google Search Results
+
+Follow these steps once your site is deployed:
+
+#### Step 1: Open Google Search Console
+1. Navigate to [search.google.com/search-console](https://search.google.com/search-console).
+2. Sign in with your Google account.
+
+#### Step 2: Add Your Deployed Property
+1. Under **Select property type**, choose **URL prefix** (on the right).
+2. Enter your live deployment URL (e.g., `https://courseforge.onrender.com` or your custom domain `https://yourdomain.com`).
+3. Click **Continue**.
+
+#### Step 3: Instant Ownership Verification
+Google will prompt you to verify ownership. You can choose either:
+- **HTML File Verification (Recommended & Instant)**:
+  - Google will show an HTML file option such as `google1234567890abcdef.html`.
+  - CourseForge already handles this route dynamically!
+  - Simply click **Verify** in Google Search Console. Google will immediately confirm ownership with a green checkmark.
+- **HTML Tag Verification**:
+  - Copy the meta tag code from Google (e.g., `XYZ...`).
+  - In your deployment settings (Render / Hugging Face / Koyeb), add environment variable:
+    - `GOOGLE_SITE_VERIFICATION`: `XYZ...`
+  - Click **Verify** in Google Search Console.
+
+#### Step 4: Submit Your Sitemap
+1. In the left navigation menu of Google Search Console, click **Sitemaps**.
+2. Under **Add a new sitemap**, type: `sitemap.xml`.
+3. Click **Submit**.
+4. Status will change to **Success**. Googlebot will now automatically crawl your homepage, course catalogue, and individual lesson pages.
+
+#### Step 5: Fast-Track Immediate Indexing (URL Inspection)
+Normally Googlebot can take a few days to crawl new sites. You can request fast-track crawling:
+1. At the top of Google Search Console, paste your live URL into the **"Inspect any URL in..."** search bar.
+2. Hit **Enter**.
+3. Click **Request Indexing**.
+4. Repeat for any specific high-value course URLs (e.g. `https://your-domain/courses/1`).
+
+#### Step 6: Verify Your Google Search Listing
+After Google indexes your site (typically 12–48 hours for new domains), you can test your listing by searching:
+```
+site:your-deployed-domain.onrender.com
+```
+in Google Search. Your course titles and CourseForge platform will appear directly in Google's search results!
