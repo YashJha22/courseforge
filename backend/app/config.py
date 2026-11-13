@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     ACTIVE_PROVIDER: str = "ollama"  # 'ollama' or 'openai'
     WHISPER_FALLBACK_ENABLED: bool = False
     WHISPER_MODEL_SIZE: str = "base"
+    ALLOWED_HOSTS: str = ""  # Comma-separated extra allowed hosts (e.g. *.onrender.com)
+    ALLOWED_ORIGINS: str = ""  # Comma-separated extra allowed CORS origins
 
     class Config:
         env_file = ".env"

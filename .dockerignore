@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+**/node_modules
+__pycache__
+**/**/__pycache__
+venv
+**/venv
+*.pyc
+.env
+courseforge.db
+backend/data/*.db*
+security-audit
+docs

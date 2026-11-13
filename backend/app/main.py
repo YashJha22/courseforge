@@ -18,7 +18,7 @@ app = FastAPI(
 )
 
 # Host allowlist for DNS rebinding protection (SEC-CF-012)
-ALLOWED_HOSTS = [
+BASE_ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
     "localhost:8000",
@@ -30,18 +30,27 @@ ALLOWED_HOSTS = [
     "testserver",
 ]
 
+extra_hosts = [h.strip() for h in settings.ALLOWED_HOSTS.split(",") if h.strip()]
+if "*" in extra_hosts:
+    ALLOWED_HOSTS = ["*"]
+else:
+    ALLOWED_HOSTS = list(set(BASE_ALLOWED_HOSTS + extra_hosts))
+
 app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=ALLOWED_HOSTS
 )
 
-# Enable CORS strictly for local Vite frontend (SEC-CF-001)
-ALLOWED_ORIGINS = [
+# Enable CORS (SEC-CF-001)
+BASE_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
 ]
+
+extra_origins = [o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()]
+ALLOWED_ORIGINS = list(set(BASE_ALLOWED_ORIGINS + extra_origins))
 
 app.add_middleware(
     CORSMiddleware,
@@ -61,7 +70,8 @@ async def security_and_csrf_middleware(request: Request, call_next):
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
         origin = request.headers.get("origin")
         if origin:
-            if origin not in ALLOWED_ORIGINS:
+            is_same_origin = origin.rstrip("/") == str(request.base_url).rstrip("/")
+            if origin not in ALLOWED_ORIGINS and not is_same_origin and "*" not in ALLOWED_ORIGINS:
                 return JSONResponse(
                     status_code=403,
                     content={"detail": f"Cross-origin request from origin '{origin}' is forbidden."}
@@ -132,3 +142,23 @@ def on_startup():
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "app": settings.APP_NAME, "version": "1.0.0"}
+
+# Mount static frontend production build if available
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+
+frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+if frontend_dist.exists() and (frontend_dist / "index.html").exists():
+    assets_dir = frontend_dist / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}")
+    async def serve_spa(full_path: str):
+        if full_path.startswith("api/") or full_path in ("docs", "redoc", "openapi.json"):
+            return JSONResponse(status_code=404, content={"detail": "Not found"})
+        target_file = frontend_dist / full_path
+        if target_file.exists() and target_file.is_file():
+            return FileResponse(target_file)
+        return FileResponse(frontend_dist / "index.html")

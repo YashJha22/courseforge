@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: courseforge
+    env: docker
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      - key: ALLOWED_HOSTS
+        value: "*"
+      - key: ACTIVE_PROVIDER
+        value: openai
+      - key: OPENAI_API_BASE
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
