@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     WHISPER_MODEL_SIZE: str = "base"
     ALLOWED_HOSTS: str = ""  # Comma-separated extra allowed hosts (e.g. *.onrender.com)
     ALLOWED_ORIGINS: str = ""  # Comma-separated extra allowed CORS origins
+    CANONICAL_DOMAIN: str = ""  # Canonical URL for SEO / Sitemap (e.g. https://courseforge.onrender.com)
+    GOOGLE_SITE_VERIFICATION: str = ""  # Google Search Console site verification code
 
     class Config:
         env_file = ".env"

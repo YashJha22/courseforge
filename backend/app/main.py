@@ -8,7 +8,7 @@ from backend.app.config import settings
 from backend.app.database import init_db, SessionLocal
 from backend.app.models.models import ProcessingJob
 from backend.app.routers import (
-    courses, lessons, quizzes, roadmap, flashcards, tutor, jobs, settings as settings_router, stats
+    courses, lessons, quizzes, roadmap, flashcards, tutor, jobs, settings as settings_router, stats, seo
 )
 
 app = FastAPI(
@@ -102,7 +102,7 @@ async def security_and_csrf_middleware(request: Request, call_next):
         "font-src 'self' https://fonts.gstatic.com data:; "
         "frame-src https://www.youtube.com https://www.youtube-nocookie.com; "
         "img-src 'self' data: https://img.youtube.com https://i.ytimg.com; "
-        "connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 http://localhost:5173 http://127.0.0.1:5173;"
+        "connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 http://localhost:5173 http://127.0.0.1:5173 https:;"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -121,6 +121,7 @@ app.include_router(tutor.router)
 app.include_router(jobs.router)
 app.include_router(settings_router.router)
 app.include_router(stats.router)
+app.include_router(seo.router)
 
 @app.on_event("startup")
 def on_startup():
