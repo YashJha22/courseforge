@@ -3,7 +3,7 @@ import uuid
 import sqlite3
 import shutil
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
 from fastapi.responses import FileResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -51,8 +51,15 @@ async def get_settings():
     )
 
 @router.post("", response_model=SettingsResponse)
-async def update_settings(req: SettingsUpdateRequest):
+async def update_settings(req: SettingsUpdateRequest, request: Request):
     """Update runtime settings with strict URL validation to prevent credential redirection."""
+    if settings.DEMO_MODE:
+        admin_header = request.headers.get("X-Admin-Token") or request.headers.get("x-admin-token")
+        if not (settings.ADMIN_TOKEN and admin_header and admin_header.strip() == settings.ADMIN_TOKEN.strip()):
+            raise HTTPException(
+                status_code=403,
+                detail="Settings modification is disabled in the public demo."
+            )
     if req.ollama_base_url is not None:
         try:
             settings.OLLAMA_BASE_URL = validate_llm_base_url(req.ollama_base_url)
@@ -130,7 +137,7 @@ def export_database_backup():
     )
 
 @router.post("/restore")
-async def restore_database_backup(file: UploadFile = File(...)):
+async def restore_database_backup(request: Request, file: UploadFile = File(...)):
     """
     Restore database from an uploaded .sqlite backup file with hardened validation:
     - 50 MB upload size cap via chunked streaming.
@@ -140,6 +147,13 @@ async def restore_database_backup(file: UploadFile = File(...)):
     - Connection pool disposal, WAL journal cleanup, and atomic replacement.
     - Automatic rollback to pre-restore snapshot if validation or connection fails.
     """
+    if settings.DEMO_MODE:
+        admin_header = request.headers.get("X-Admin-Token") or request.headers.get("x-admin-token")
+        if not (settings.ADMIN_TOKEN and admin_header and admin_header.strip() == settings.ADMIN_TOKEN.strip()):
+            raise HTTPException(
+                status_code=403,
+                detail="Database restore is disabled in the public demo."
+            )
     if not file.filename.endswith(('.db', '.sqlite', '.sqlite3')):
         raise HTTPException(status_code=400, detail="Invalid file format. Upload a .sqlite or .db file.")
 

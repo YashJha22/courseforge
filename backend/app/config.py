@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     YOUTUBE_COOKIES_FILE: str = ""  # Path to cookies.txt file for yt-dlp
     YOUTUBE_COOKIES: str = ""  # Raw cookies.txt string content from environment variable
     YOUTUBE_PROXY: str = ""  # Optional proxy URL (http://... or socks5://...) for YouTube queries
+    DEMO_MODE: bool = False  # When True, disables course creation and ingestion for public demo
+    ADMIN_TOKEN: str = ""  # Secret token passed via X-Admin-Token to override demo restrictions
 
     class Config:
         env_file = ".env"

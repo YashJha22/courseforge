@@ -8,6 +8,9 @@ venv
 **/venv
 *.pyc
 .env
+*.env*
+cookies.txt
+*cookies*.txt
 courseforge.db
 backend/data/*.db*
 security-audit

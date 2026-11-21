@@ -9,6 +9,7 @@ __pycache__/
 *.sqlite
 *.sqlite3
 *.db
+!backend/seed/*.db
 *.db-journal
 *.db-wal
 *.db-shm
@@ -24,6 +25,8 @@ backend/temp/
 *.pem
 *.key
 *.cert
+cookies.txt
+*cookies*.txt
 
 # Node / Frontend
 frontend/node_modules/

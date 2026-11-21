@@ -140,9 +140,27 @@ def on_startup():
     finally:
         db.close()
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    import logging
+    logging.exception(f"Unhandled exception on {request.url.path}: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "An internal server error occurred. Please try again later."}
+    )
+
+@app.get("/health")
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "app": settings.APP_NAME, "version": "1.0.0"}
+
+@app.get("/api/config")
+def get_app_config():
+    return {
+        "demo_mode": settings.DEMO_MODE,
+        "app_name": settings.APP_NAME,
+        "version": "1.0.0"
+    }
 
 # Mount static frontend production build if available
 from pathlib import Path
@@ -157,7 +175,7 @@ if frontend_dist.exists() and (frontend_dist / "index.html").exists():
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
-        if full_path.startswith("api/") or full_path in ("docs", "redoc", "openapi.json"):
+        if full_path.startswith("api/") or full_path in ("docs", "redoc", "openapi.json", "health"):
             return JSONResponse(status_code=404, content={"detail": "Not found"})
         target_file = frontend_dist / full_path
         if target_file.exists() and target_file.is_file():

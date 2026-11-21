@@ -798,11 +798,16 @@ Format your response as valid JSON matching the schema below.
 
         except Exception as e:
             db.rollback()
+            err_str = str(e)
+            if any(term in err_str.lower() for term in ["bot", "429", "too many requests", "subtitles", "captions", "rate limit", "sign in"]):
+                friendly_error = "Couldn't fetch captions for this video. Try another, or retry later."
+            else:
+                friendly_error = f"Pipeline encountered an error: {err_str}"
             cls.update_job_step(
                 db, job_id, "Failed", 0,
-                f"Pipeline encountered an error: {str(e)}",
+                friendly_error,
                 status="failed",
-                error=str(e)
+                error=friendly_error
             )
         finally:
             db.close()

@@ -1,9 +1,10 @@
 import uuid
 import asyncio
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
 from sqlalchemy.orm import Session
 from typing import List
 
+from backend.app.config import settings
 from backend.app.database import get_db
 from backend.app.models.models import Course, ProcessingJob, Module, Lesson, LearningObjective, Prerequisite
 from backend.app.schemas.schemas import (
@@ -16,22 +17,60 @@ from backend.app.services.pipeline import CoursePipelineWorker
 
 router = APIRouter(prefix="/api/courses", tags=["Courses"])
 
+def check_demo_mode_creation(request: Request):
+    """
+    Enforces DEMO_MODE:
+    Rejects course creation/ingestion endpoints with HTTP 403 unless
+    ADMIN_TOKEN matches X-Admin-Token request header.
+    """
+    if settings.DEMO_MODE:
+        admin_header = request.headers.get("X-Admin-Token") or request.headers.get("x-admin-token")
+        if settings.ADMIN_TOKEN and admin_header and admin_header.strip() == settings.ADMIN_TOKEN.strip():
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Course creation is disabled in the public demo."
+        )
+
+def check_demo_mode_deletion(request: Request):
+    """Enforces DEMO_MODE on course deletion."""
+    if settings.DEMO_MODE:
+        admin_header = request.headers.get("X-Admin-Token") or request.headers.get("x-admin-token")
+        if settings.ADMIN_TOKEN and admin_header and admin_header.strip() == settings.ADMIN_TOKEN.strip():
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Course deletion is disabled in the public demo."
+        )
+
 @router.post("/inspect", response_model=InspectURLResponse)
-def inspect_url(req: InspectURLRequest):
+def inspect_url(req: InspectURLRequest, request: Request):
     """Inspect YouTube video or playlist URL and extract video list and durations."""
+    check_demo_mode_creation(request)
     try:
         clean_url = validate_and_normalize_youtube_url(req.url)
         data = YouTubeService.inspect_url(clean_url)
         return data
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        err_str = str(e)
+        if any(term in err_str.lower() for term in ["bot", "429", "too many requests", "subtitles", "captions", "rate limit", "sign in"]):
+            raise HTTPException(
+                status_code=400,
+                detail="Couldn't fetch captions for this video. Try another, or retry later."
+            )
+        raise HTTPException(status_code=400, detail=clean_course_description(err_str) or err_str)
 
 @router.post("/generate", response_model=ProcessingJobResponse)
-def generate_course(req: CourseCreateRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def generate_course(req: CourseCreateRequest, background_tasks: BackgroundTasks, request: Request, db: Session = Depends(get_db)):
     """Initiates the background course generation pipeline."""
+    check_demo_mode_creation(request)
     try:
         clean_url = validate_and_normalize_youtube_url(req.url)
         req.url = clean_url
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -163,8 +202,9 @@ def get_course_detail(course_id: int, db: Session = Depends(get_db)):
     )
 
 @router.delete("/{course_id}")
-def delete_course(course_id: int, db: Session = Depends(get_db)):
+def delete_course(course_id: int, request: Request, db: Session = Depends(get_db)):
     """Delete a course and all associated lessons, notes, and quizzes."""
+    check_demo_mode_deletion(request)
     course = db.query(Course).filter(Course.id == course_id).first()
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")

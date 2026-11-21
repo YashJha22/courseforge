@@ -329,16 +329,9 @@ class RAGService:
         except Exception as e:
             is_timeout = "timeout" in str(e).lower() or "timed out" in str(e).lower()
             if is_timeout:
-                reply = (
-                    f"I encountered a timeout while generating the {active_mode.upper()} response. "
-                    "The local model took longer than 60 seconds. "
-                    "Please ensure Ollama is running and try again."
-                )
+                reply = "The tutor is temporarily unavailable due to a timeout. Please try again in a few moments."
             else:
-                reply = (
-                    f"The AI Tutor encountered an issue while formulating the response: {str(e)}. "
-                    "Please check your AI service connection and retry."
-                )
+                reply = "The tutor is temporarily unavailable. Please try again in a few moments."
 
         return {
             "reply": reply,
