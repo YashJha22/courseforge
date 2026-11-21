@@ -3,6 +3,7 @@ services:
     name: courseforge
     runtime: docker
     plan: free
+    healthCheckPath: /health
     dockerfilePath: ./Dockerfile
     dockerContext: .
     envVars:
