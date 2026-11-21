@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 import re
 import json
 import socket
@@ -8,7 +10,7 @@ import asyncio
 from typing import Dict, List, Any, Optional, Tuple
 import yt_dlp
 from youtube_transcript_api import YouTubeTranscriptApi
-from backend.app.config import settings
+from backend.app.config import settings, DATA_DIR
 
 ALLOWED_YOUTUBE_HOSTS = {
     "youtube.com",
@@ -53,6 +55,92 @@ def safe_fetch_subtitle_json(track_url: str) -> Dict[str, Any]:
     req = urllib.request.Request(track_url, headers={'User-Agent': 'Mozilla/5.0 CourseForge/1.0'})
     with opener.open(req, timeout=10) as resp:
         return json.loads(resp.read().decode('utf-8'))
+
+def get_cookie_file_path() -> Optional[str]:
+    """
+    Resolves YouTube cookies.txt file path if provided:
+    1. If settings.YOUTUBE_COOKIES is populated as raw text in environment,
+       safely write it to DATA_DIR / 'cookies.txt'.
+    2. If settings.YOUTUBE_COOKIES_FILE is specified and exists, use it.
+    3. If DATA_DIR / 'cookies.txt' exists, use it.
+    4. If root 'cookies.txt' exists, use it.
+    """
+    if settings.YOUTUBE_COOKIES and settings.YOUTUBE_COOKIES.strip():
+        cookie_path = DATA_DIR / "cookies.txt"
+        try:
+            with open(cookie_path, "w", encoding="utf-8") as f:
+                f.write(settings.YOUTUBE_COOKIES.strip())
+            os.chmod(cookie_path, 0o600)
+            return str(cookie_path)
+        except Exception:
+            pass
+
+    if settings.YOUTUBE_COOKIES_FILE and os.path.exists(settings.YOUTUBE_COOKIES_FILE):
+        return settings.YOUTUBE_COOKIES_FILE
+
+    default_data_cookies = DATA_DIR / "cookies.txt"
+    if default_data_cookies.exists():
+        return str(default_data_cookies)
+
+    root_cookies = Path(__file__).resolve().parent.parent.parent.parent / "cookies.txt"
+    if root_cookies.exists():
+        return str(root_cookies)
+
+    return None
+
+def get_proxy_url() -> Optional[str]:
+    """Resolves any configured proxy for YouTube scraping."""
+    if settings.YOUTUBE_PROXY and settings.YOUTUBE_PROXY.strip():
+        return settings.YOUTUBE_PROXY.strip()
+    return os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or None
+
+def get_ydl_base_opts() -> Dict[str, Any]:
+    """
+    Returns robust yt-dlp options configured with mobile client impersonation
+    (android, ios, mweb) to bypass datacenter IP bot challenges.
+    """
+    cookie_file = get_cookie_file_path()
+    proxy = get_proxy_url()
+
+    opts: Dict[str, Any] = {
+        'skip_download': True,
+        'quiet': True,
+        'no_warnings': True,
+        'socket_timeout': 15,
+        'extractor_args': {
+            'youtube': {
+                'player_client': ['android', 'ios', 'mweb', 'web'],
+                'player_skip': ['webpage', 'configs', 'js'],
+            }
+        },
+        'http_headers': {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+            'Accept-Language': 'en-US,en;q=0.9',
+        }
+    }
+    if cookie_file:
+        opts['cookiefile'] = cookie_file
+    if proxy:
+        opts['proxy'] = proxy
+
+    return opts
+
+def safe_fetch_oembed(url: str) -> Optional[Dict[str, Any]]:
+    """
+    Safely queries YouTube's official public oEmbed API as a resilient fallback
+    when yt-dlp encounters datacenter bot challenges.
+    """
+    oembed_url = f"https://www.youtube.com/oembed?url={urllib.parse.quote(url)}&format=json"
+    req = urllib.request.Request(
+        oembed_url,
+        headers={'User-Agent': 'Mozilla/5.0 CourseForge/1.0 (Educational Assistant)'}
+    )
+    try:
+        opener = urllib.request.build_opener(RestrictedRedirectHandler())
+        with opener.open(req, timeout=10) as resp:
+            return json.loads(resp.read().decode('utf-8'))
+    except Exception:
+        return None
 
 def validate_ip_not_private(ip_str: str):
     """Ensure IP is not loopback, private, link-local, multicast, or reserved."""
@@ -292,24 +380,53 @@ class YouTubeService:
         """
         Extract playlist or video metadata using yt-dlp without downloading media.
         Enforces strict SSRF validation, allowed YouTube extractors only, and size limits.
+        Falls back to Google oEmbed if datacenter IP bot challenges occur.
         """
         clean_url = validate_and_normalize_youtube_url(url)
+        is_playlist_url = "/playlist" in clean_url or "list=" in clean_url
 
-        ydl_opts = {
+        ydl_opts = get_ydl_base_opts()
+        ydl_opts.update({
             'allowed_extractors': ['youtube', 'youtube:playlist', 'youtube:tab'],
             'extract_flat': 'in_playlist',
-            'skip_download': True,
-            'quiet': True,
-            'no_warnings': True,
             'playlistend': MAX_PLAYLIST_VIDEOS,
-            'socket_timeout': 15,
-        }
+        })
 
+        info = None
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             try:
                 info = ydl.extract_info(clean_url, download=False)
             except Exception as e:
-                raise ValueError(f"Failed to inspect YouTube URL: {str(e)}")
+                err_msg = str(e)
+                # Resilient fallback: If single video inspection is blocked on cloud IP
+                if not is_playlist_url:
+                    oembed_data = safe_fetch_oembed(clean_url)
+                    if oembed_data:
+                        v_id = extract_video_id(clean_url)
+                        if v_id:
+                            return {
+                                "url": clean_url,
+                                "title": oembed_data.get('title') or "Untitled Video Course",
+                                "description": f"Course based on {oembed_data.get('title') or 'video'}.",
+                                "is_playlist": False,
+                                "channel_name": oembed_data.get('author_name') or "YouTube Creator",
+                                "thumbnail_url": oembed_data.get('thumbnail_url') or f"https://img.youtube.com/vi/{v_id}/hqdefault.jpg",
+                                "total_videos": 1,
+                                "total_duration_seconds": 600,
+                                "total_duration_formatted": "10m",
+                                "videos": [{
+                                    "video_id": v_id,
+                                    "title": oembed_data.get('title') or "Untitled Video Course",
+                                    "duration_seconds": 600,
+                                    "duration_formatted": "10m",
+                                    "order_index": 1,
+                                    "thumbnail_url": oembed_data.get('thumbnail_url') or f"https://img.youtube.com/vi/{v_id}/hqdefault.jpg",
+                                    "has_captions": True,
+                                    "caption_languages": ["en"],
+                                    "chapters": []
+                                }]
+                            }
+                raise ValueError(f"Failed to inspect YouTube URL: {err_msg}")
 
         if not info:
             raise ValueError("No video or playlist information could be extracted.")
@@ -428,65 +545,118 @@ class YouTubeService:
     @staticmethod
     def extract_transcript(video_id: str) -> Tuple[List[Dict[str, Any]], str, bool]:
         """
-        Extract subtitles with exact start timestamps and duration.
+        Extract subtitles with exact start timestamps and duration using a multi-tiered
+        resilient pipeline that circumvents datacenter IP blocking.
         Returns (timed_snippets, language, is_whisper).
         """
         if not video_id or not YOUTUBE_VIDEO_ID_REGEX.match(video_id):
             raise ValueError(f"Invalid video_id format '{video_id}' for transcript extraction.")
-        # Attempt 1: youtube-transcript-api
+
+        cookie_file = get_cookie_file_path()
+        proxy = get_proxy_url()
+
+        # -------------------------------------------------------------
+        # Attempt 1: youtube-transcript-api with requests.Session and browser headers
+        # -------------------------------------------------------------
         try:
-            transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
-            transcript = None
-            try:
-                transcript = transcript_list.find_transcript(['en', 'en-US', 'en-GB'])
-            except Exception:
+            import requests
+            session = requests.Session()
+            session.headers.update({
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+                'Accept-Language': 'en-US,en;q=0.9',
+            })
+            if proxy:
+                session.proxies = {'http': proxy, 'https': proxy}
+            if cookie_file and os.path.exists(cookie_file):
                 try:
-                    transcript = transcript_list.find_generated_transcript(['en'])
+                    import http.cookiejar
+                    jar = http.cookiejar.MozillaCookieJar(cookie_file)
+                    jar.load(ignore_discard=True, ignore_expires=True)
+                    session.cookies.update(jar)
                 except Exception:
+                    pass
+
+            api = YouTubeTranscriptApi(http_client=session)
+            transcript_list = None
+            if hasattr(api, 'list'):
+                transcript_list = api.list(video_id)
+            elif hasattr(YouTubeTranscriptApi, 'list_transcripts'):
+                transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
+
+            if transcript_list:
+                transcript = None
+                try:
+                    transcript = transcript_list.find_transcript(['en', 'en-US', 'en-GB'])
+                except Exception:
+                    pass
+
+                if not transcript:
+                    try:
+                        transcript = transcript_list.find_generated_transcript(['en', 'en-US', 'en-GB'])
+                    except Exception:
+                        pass
+
+                if not transcript:
+                    for t in transcript_list:
+                        if getattr(t, 'is_translatable', False):
+                            try:
+                                transcript = t.translate('en')
+                                break
+                            except Exception:
+                                pass
+
+                if not transcript:
                     for t in transcript_list:
                         transcript = t
                         break
 
-            if transcript:
-                data = transcript.fetch()
-                clean_snippets = []
-                for item in data:
-                    text = item.get('text', '').strip()
-                    if text:
-                        clean_snippets.append({
-                            'start': float(item.get('start', 0.0)),
-                            'duration': float(item.get('duration', 0.0)),
-                            'text': text
-                        })
-                if clean_snippets:
-                    return clean_snippets, transcript.language_code, False
+                if transcript:
+                    data = transcript.fetch()
+                    clean_snippets = []
+                    for item in data:
+                        text = getattr(item, 'text', None) if not isinstance(item, dict) else item.get('text', '')
+                        start = getattr(item, 'start', None) if not isinstance(item, dict) else item.get('start', 0.0)
+                        dur = getattr(item, 'duration', None) if not isinstance(item, dict) else item.get('duration', 0.0)
+                        if text and text.strip():
+                            clean_snippets.append({
+                                'start': float(start or 0.0),
+                                'duration': float(dur or 0.0),
+                                'text': text.strip()
+                            })
+                    if clean_snippets:
+                        lang_code = getattr(transcript, 'language_code', 'en')
+                        return clean_snippets, lang_code, False
         except Exception:
             pass
 
-        # Attempt 2: yt-dlp json3 subtitle tracks (extracts native/auto captions)
+        # -------------------------------------------------------------
+        # Attempt 2: yt-dlp with mobile client impersonation (Android/iOS)
+        # -------------------------------------------------------------
         try:
-            ydl_opts = {
-                'skip_download': True,
+            ydl_opts = get_ydl_base_opts()
+            ydl_opts.update({
                 'writesubtitles': True,
                 'writeautomaticsub': True,
-                'quiet': True,
-                'no_warnings': True,
-            }
+            })
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
                 all_subs = info.get('subtitles') or {}
                 auto_subs = info.get('automatic_captions') or {}
 
-                # Look for English caption tracks
                 en_key = next((k for k in all_subs if k.startswith('en')), None) or \
-                         next((k for k in auto_subs if k.startswith('en')), None)
+                         next((k for k in auto_subs if k.startswith('en')), None) or \
+                         (list(all_subs.keys())[0] if all_subs else None) or \
+                         (list(auto_subs.keys())[0] if auto_subs else None)
 
                 chosen_source = all_subs.get(en_key) if en_key in all_subs else auto_subs.get(en_key)
 
                 if chosen_source:
-                    json3_track = next((f for f in chosen_source if f.get('ext') == 'json3'), None)
-                    if json3_track and json3_track.get('url'):
-                        raw_data = safe_fetch_subtitle_json(json3_track['url'])
+                    track = next((f for f in chosen_source if f.get('ext') == 'json3'), None) or \
+                            next((f for f in chosen_source if f.get('ext') == 'srv3'), None) or \
+                            chosen_source[0]
+
+                    if track and track.get('url'):
+                        raw_data = safe_fetch_subtitle_json(track['url'])
                         snippets = []
                         for ev in raw_data.get('events', []):
                             start_s = float(ev.get('tStartMs', 0)) / 1000.0

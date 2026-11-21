@@ -29,6 +29,7 @@ Ensure your repository `YashJha22/courseforge` is up to date on `main`.
    - `OPENAI_API_KEY`: `your_openai_or_openrouter_api_key`
    - `OPENAI_API_BASE`: `https://api.openai.com/v1` (or your OpenRouter / Groq / Ollama base URL)
    - `OPENAI_MODEL`: `gpt-4o-mini` (or `meta-llama/llama-3.1-8b-instruct`)
+   - `YOUTUBE_COOKIES`: *(Optional)* Raw `cookies.txt` text to bypass YouTube datacenter IP rate limits
 6. Click **Deploy Web Service**.
 
 > **Note on Free Tier Sleep:** On Render's free tier, inactive services sleep after 15 minutes of inactivity and wake up automatically on the next HTTP request (~30–50s spin up).
@@ -62,6 +63,7 @@ In **Settings** $\to$ **Variables and secrets**, add:
 - `OPENAI_API_BASE`: `https://api.openai.com/v1`
 - `OPENAI_MODEL`: `gpt-4o-mini`
 - `ACTIVE_PROVIDER`: `openai`
+- `YOUTUBE_COOKIES`: *(Optional)* Raw `cookies.txt` text to bypass datacenter IP rate limits
 
 Your app is immediately live at `https://YOUR_USERNAME-courseforge.hf.space`!
 

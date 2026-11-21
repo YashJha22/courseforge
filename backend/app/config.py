@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str = ""  # Comma-separated extra allowed CORS origins
     CANONICAL_DOMAIN: str = ""  # Canonical URL for SEO / Sitemap (e.g. https://courseforge.onrender.com)
     GOOGLE_SITE_VERIFICATION: str = ""  # Google Search Console site verification code
+    YOUTUBE_COOKIES_FILE: str = ""  # Path to cookies.txt file for yt-dlp
+    YOUTUBE_COOKIES: str = ""  # Raw cookies.txt string content from environment variable
+    YOUTUBE_PROXY: str = ""  # Optional proxy URL (http://... or socks5://...) for YouTube queries
 
     class Config:
         env_file = ".env"
