@@ -5,8 +5,10 @@ import { api } from '../services/api';
 import { CourseResponse, UserStatsResponse, LearningPlanResponse, DueRevisionResponse } from '../types';
 import { formatTimeRange, formatSegmentDuration } from '../utils/format';
 import { useSEO } from '../hooks/useSEO';
+import { useConfig } from '../context/ConfigContext';
 
 export const Dashboard: React.FC = () => {
+  const { demoMode } = useConfig();
   useSEO({
     title: 'Dashboard — CourseForge',
     description: 'Track your personalized daily study plan, learning streak, and course progress.',
@@ -205,15 +207,19 @@ export const Dashboard: React.FC = () => {
             <div className="space-y-1.5 max-w-xl">
               <h3 className="font-serif text-2xl text-[#1B1A17]">No active courses yet</h3>
               <p className="text-sm text-[#6B655B] leading-relaxed">
-                Paste any YouTube video or playlist to generate structured notes, quizzes, and a custom daily study plan.
+                {demoMode
+                  ? "Public demo: browse the sample courses."
+                  : "Paste any YouTube video or playlist to generate structured notes, quizzes, and a custom daily study plan."}
               </p>
             </div>
-            <Link
-              to="/create"
-              className="inline-block bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium tracking-wider uppercase px-6 py-3 rounded-none transition-colors whitespace-nowrap self-start md:self-auto"
-            >
-              Paste YouTube Link
-            </Link>
+            {!demoMode && (
+              <Link
+                to="/create"
+                className="inline-block bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium tracking-wider uppercase px-6 py-3 rounded-none transition-colors whitespace-nowrap self-start md:self-auto"
+              >
+                Paste YouTube Link
+              </Link>
+            )}
           </div>
         )}
       </div>

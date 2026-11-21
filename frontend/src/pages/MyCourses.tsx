@@ -4,8 +4,10 @@ import { Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { CourseResponse } from '../types';
 import { useSEO } from '../hooks/useSEO';
+import { useConfig } from '../context/ConfigContext';
 
 export const MyCourses: React.FC = () => {
+  const { demoMode } = useConfig();
   useSEO({
     title: 'My Courses — CourseForge',
     description: 'Explore all your generated courses, view overall progress, and continue learning.',
@@ -136,13 +138,15 @@ export const MyCourses: React.FC = () => {
                   >
                     Open Course
                   </Link>
-                  <button
-                    onClick={e => handleDelete(e, course.id, course.title)}
-                    className="p-2 text-[#6B655B] hover:text-[#7A2E2A] transition-colors"
-                    title="Delete course"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {!demoMode && (
+                    <button
+                      onClick={e => handleDelete(e, course.id, course.title)}
+                      className="p-2 text-[#6B655B] hover:text-[#7A2E2A] transition-colors"
+                      title="Delete course"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -151,12 +155,16 @@ export const MyCourses: React.FC = () => {
       ) : (
         <div className="py-20 text-center space-y-4">
           <p className="font-serif text-xl text-[#1B1A17]">No courses in this view.</p>
-          <Link
-            to="/create"
-            className="inline-block bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase tracking-wider px-6 py-3"
-          >
-            Create New Course
-          </Link>
+          {!demoMode ? (
+            <Link
+              to="/create"
+              className="inline-block bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase tracking-wider px-6 py-3"
+            >
+              Create New Course
+            </Link>
+          ) : (
+            <p className="text-sm text-[#6B655B] font-serif italic">Public demo: browse the sample courses.</p>
+          )}
         </div>
       )}
     </div>

@@ -18,27 +18,46 @@ import {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ? String(import.meta.env.VITE_API_BASE_URL).replace(/\/$/, '') : '') + '/api';
 
 async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${endpoint}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
-    ...options,
-  });
+  try {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers,
+      },
+      ...options,
+    });
 
-  if (!res.ok) {
-    let errMsg = `Request failed: ${res.statusText}`;
-    try {
-      const errorData = await res.json();
-      if (errorData.detail) errMsg = errorData.detail;
-    } catch (_) {}
-    throw new Error(errMsg);
+    if (!res.ok) {
+      let errMsg = `Request failed (${res.status})`;
+      try {
+        const errorData = await res.json();
+        if (errorData.detail) {
+          if (typeof errorData.detail === 'string') {
+            errMsg = errorData.detail;
+          } else if (Array.isArray(errorData.detail)) {
+            errMsg = errorData.detail.map((e: any) => e.msg || String(e)).join(', ');
+          } else {
+            errMsg = JSON.stringify(errorData.detail);
+          }
+        }
+      } catch (_) {}
+      throw new Error(errMsg);
+    }
+
+    return res.json();
+  } catch (err: any) {
+    if (err.name === 'TypeError' || err.message?.includes('fetch') || err.message?.includes('NetworkError')) {
+      throw new Error('Unable to connect to server. Please check your connection.');
+    }
+    throw err;
   }
-
-  return res.json();
 }
 
 export const api = {
+  // Config & Demo Mode
+  getConfig: () =>
+    request<{ demo_mode: boolean; app_name: string; version: string }>('/config'),
+
   // Course Inspection & Creation
   inspectURL: (url: string) =>
     request<InspectURLResponse>('/courses/inspect', {

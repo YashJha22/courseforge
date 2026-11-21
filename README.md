@@ -1,3 +1,13 @@
+---
+title: CourseForge
+emoji: 🎓
+colorFrom: red
+colorTo: yellow
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # CourseForge 🛠️🎓
 > A Personal, Local-First, AI-Powered YouTube-to-Course Learning Platform.
 
@@ -35,3 +45,27 @@ Inspired by CourseIt (courseit.xyz), built specifically for self-directed learne
 - [User Flows](docs/user-flows.md)
 - [UI Inventory](docs/ui-inventory.md)
 - [Technical Architecture](docs/technical-architecture.md)
+
+---
+
+## Public Demo Mode & Sample Course Seeding 🚀
+
+CourseForge supports a managed **Demo Mode** for public hosting (e.g. Hugging Face Spaces portfolio):
+
+### 1. Generating Seed Courses
+Because cloud containers have ephemeral filesystems, pre-seeded courses ensure strangers immediately see populated courses:
+```bash
+# Generate courses locally on your machine, then run:
+python scripts/make_demo_db.py 1 2
+
+# This creates a sanitized backend/seed/demo.db (excluding personal notes, bookmarks, quiz logs, and API keys).
+# Commit backend/seed/demo.db to your repository.
+```
+On startup, if the database is missing or empty, CourseForge automatically copies `backend/seed/demo.db` to restore all sample courses.
+
+### 2. Environment Variables for Deployment
+- `DEMO_MODE=true`: Disables course creation, video ingestion, and deletions for public visitors.
+- `ADMIN_TOKEN=your_secret_token`: Optional override token passed in the `X-Admin-Token` header to create courses even when `DEMO_MODE=true`.
+- `ACTIVE_PROVIDER=openai`: Cloud LLM provider (`openai` or `ollama`).
+- `OPENAI_API_KEY`: API key for OpenAI / OpenRouter / Groq.
+- `OPENAI_MODEL=gpt-4o-mini`: Model name for AI Tutor.

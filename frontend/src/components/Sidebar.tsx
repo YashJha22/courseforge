@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { PomodoroWidget } from './PomodoroWidget';
+import { useConfig } from '../context/ConfigContext';
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -9,6 +10,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMobile }) => {
+  const { demoMode } = useConfig();
   const navItems = [
     { name: 'Dashboard', to: '/' },
     { name: 'My Courses', to: '/courses' },
@@ -83,13 +85,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMob
 
         {/* Bottom Bar: New course button */}
         <div className="p-8">
-          <NavLink
-            to="/create"
-            onClick={onCloseMobile}
-            className="block w-full py-3 px-4 bg-[#1B1A17] text-[#F6F2EA] text-xs font-medium tracking-wider text-center uppercase hover:bg-[#2C2B27] transition-colors rounded-none"
-          >
-            New course
-          </NavLink>
+          {demoMode ? (
+            <div className="py-2.5 px-3 bg-[#EFE9DD] border border-[#E1DBD0] text-[#6B655B] text-xs font-serif italic text-center rounded-xs select-none">
+              Public demo: browse the sample courses.
+            </div>
+          ) : (
+            <NavLink
+              to="/create"
+              onClick={onCloseMobile}
+              className="block w-full py-3 px-4 bg-[#1B1A17] text-[#F6F2EA] text-xs font-medium tracking-wider text-center uppercase hover:bg-[#2C2B27] transition-colors rounded-none"
+            >
+              New course
+            </NavLink>
+          )}
         </div>
       </aside>
     </>

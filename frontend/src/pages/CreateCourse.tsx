@@ -4,8 +4,10 @@ import { Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import { InspectURLResponse, SettingsResponse } from '../types';
 import { useSEO } from '../hooks/useSEO';
+import { useConfig } from '../context/ConfigContext';
 
 export const CreateCourse: React.FC = () => {
+  const { demoMode } = useConfig();
   useSEO({
     title: 'Create Course — CourseForge',
     description: 'Transform any YouTube video or playlist into a structured, timestamped curriculum with AI-generated notes.',
@@ -131,6 +133,13 @@ export const CreateCourse: React.FC = () => {
 
   return (
     <div className="py-10 px-8 md:px-14 max-w-5xl mx-auto space-y-10">
+      {/* Demo Mode Notice */}
+      {demoMode && (
+        <div className="py-3 px-4 bg-[#EFE9DD] border border-[#E1DBD0] text-[#7A2E2A] text-sm font-serif italic text-center rounded-xs">
+          Public demo: browse the sample courses. Course creation is disabled.
+        </div>
+      )}
+
       {/* Top Header */}
       <div>
         <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#6B655B] mb-2">
@@ -157,14 +166,14 @@ export const CreateCourse: React.FC = () => {
                 handleInspect();
               }
             }}
-            placeholder="youtube.com/playlist?list=..."
+            placeholder={demoMode ? "Course creation disabled in public demo" : "youtube.com/playlist?list=..."}
             required
-            disabled={inspecting || jobStatus === 'processing'}
-            className="w-full bg-transparent py-2.5 text-base md:text-lg text-[#1B1A17] placeholder-[#948B83] border-b border-[#1B1A17] focus:outline-none font-serif"
+            disabled={demoMode || inspecting || jobStatus === 'processing'}
+            className="w-full bg-transparent py-2.5 text-base md:text-lg text-[#1B1A17] placeholder-[#948B83] border-b border-[#1B1A17] focus:outline-none font-serif disabled:opacity-50"
           />
           <button
             type="submit"
-            disabled={inspecting || jobStatus === 'processing' || !url.trim()}
+            disabled={demoMode || inspecting || jobStatus === 'processing' || !url.trim()}
             className="absolute right-0 bottom-2 text-xs uppercase tracking-wider font-medium text-[#1B1A17] hover:text-[#7A2E2A] disabled:opacity-40"
           >
             {inspecting ? 'Inspecting...' : 'Inspect'}

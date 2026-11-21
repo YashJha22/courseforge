@@ -34,9 +34,9 @@ COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 # Ensure persistent data directory permissions
 RUN mkdir -p backend/data/backups
 
-# Expose port (Render / Koyeb / Railway use $PORT; default 8000)
-ENV PORT=8000
-EXPOSE 8000
+# Expose port (Hugging Face Spaces expects 7860; Render / Koyeb set $PORT dynamically)
+ENV PORT=7860
+EXPOSE 7860
 
-# Start FastAPI via uvicorn binding to 0.0.0.0 and dynamic $PORT
-CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Start FastAPI via uvicorn binding to 0.0.0.0 and dynamic $PORT (default 7860 for Spaces)
+CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { SettingsResponse } from '../types';
 import { useSEO } from '../hooks/useSEO';
+import { useConfig } from '../context/ConfigContext';
 
 export const Settings: React.FC = () => {
+  const { demoMode } = useConfig();
   useSEO({
     title: 'Settings — CourseForge',
     description: 'Manage AI models, provider credentials, and speech recognition settings.',
@@ -217,25 +219,34 @@ export const Settings: React.FC = () => {
               Download Backup (.sqlite)
             </a>
 
-            <label className="px-5 py-2.5 border border-[#1B1A17] hover:bg-[#EFE9DD] text-[#1B1A17] text-xs font-medium uppercase tracking-wider rounded-none cursor-pointer">
-              {restoring ? 'Restoring...' : 'Restore Backup File'}
-              <input
-                type="file"
-                accept=".sqlite,.db,.sqlite3"
-                onChange={handleRestoreFile}
-                disabled={restoring}
-                className="hidden"
-              />
-            </label>
+            {!demoMode && (
+              <label className="px-5 py-2.5 border border-[#1B1A17] hover:bg-[#EFE9DD] text-[#1B1A17] text-xs font-medium uppercase tracking-wider rounded-none cursor-pointer">
+                {restoring ? 'Restoring...' : 'Restore Backup File'}
+                <input
+                  type="file"
+                  accept=".sqlite,.db,.sqlite3"
+                  onChange={handleRestoreFile}
+                  disabled={restoring}
+                  className="hidden"
+                />
+              </label>
+            )}
           </div>
         </div>
 
         {/* Submit */}
-        <div className="flex justify-end pt-4">
+        <div className="flex items-center justify-between pt-4">
+          {demoMode ? (
+            <p className="text-xs text-[#7A2E2A] font-serif italic">
+              Public demo: settings and credentials are read-only.
+            </p>
+          ) : (
+            <div />
+          )}
           <button
             type="submit"
-            disabled={saving}
-            className="px-6 py-3 bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase tracking-wider rounded-none transition-colors"
+            disabled={demoMode || saving}
+            className="px-6 py-3 bg-[#1B1A17] hover:bg-[#2C2B27] text-[#F6F2EA] text-xs font-medium uppercase tracking-wider rounded-none transition-colors disabled:opacity-40"
           >
             {saving ? 'Saving...' : 'Save Configuration'}
           </button>

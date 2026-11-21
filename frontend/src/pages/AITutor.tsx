@@ -173,13 +173,13 @@ export const AITutor: React.FC = () => {
       clearTimeout(timer);
       clearTimeout(safeguardTimer);
       setStatus('error');
-      const errDetail = err.message || 'Error connecting to local AI Tutor service.';
+      const errDetail = 'The tutor is temporarily unavailable.';
       setErrorMessage(errDetail);
       setChatHistory(prev => [
         ...prev,
         {
           role: 'assistant',
-          text: `Unable to complete tutor response: ${errDetail}. Please check your connection and try again.`
+          text: 'The tutor is temporarily unavailable. Please try again in a moment.'
         }
       ]);
     } finally {

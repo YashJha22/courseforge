@@ -3,6 +3,9 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { PomodoroProvider } from './context/PomodoroContext';
+import { ConfigProvider } from './context/ConfigContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ServerWakeUpGate } from './components/ServerWakeUpGate';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './pages/Dashboard';
 import { MyCourses } from './pages/MyCourses';
@@ -48,18 +51,26 @@ const AppLayout: React.FC = () => {
           </header>
         )}
 
-        <main className="flex-1 overflow-y-auto bg-[#F6F2EA]">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/courses" element={<MyCourses />} />
-            <Route path="/create" element={<CreateCourse />} />
-            <Route path="/courses/:id" element={<CourseWorkspace />} />
-            <Route path="/courses/:id/lessons/:lessonId" element={<LessonWorkspace />} />
-            <Route path="/courses/:id/placement" element={<PlacementTest />} />
-            <Route path="/tutor" element={<AITutor />} />
-            <Route path="/revision" element={<Revision />} />
-            <Route path="/settings" element={<Settings />} />
-          </Routes>
+        <main className="flex-1 overflow-y-auto bg-[#F6F2EA] flex flex-col">
+          <div className="flex-1">
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/courses" element={<MyCourses />} />
+              <Route path="/create" element={<CreateCourse />} />
+              <Route path="/courses/:id" element={<CourseWorkspace />} />
+              <Route path="/courses/:id/lessons/:lessonId" element={<LessonWorkspace />} />
+              <Route path="/courses/:id/placement" element={<PlacementTest />} />
+              <Route path="/tutor" element={<AITutor />} />
+              <Route path="/revision" element={<Revision />} />
+              <Route path="/settings" element={<Settings />} />
+            </Routes>
+          </div>
+          {/* Subtle portfolio footer */}
+          {!isLessonView && (
+            <footer className="py-2.5 px-6 border-t border-[#E1DBD0]/60 bg-[#F6F2EA] text-center text-xs text-[#8C8275] font-sans flex-shrink-0">
+              Portfolio project. Hosted on free tier, first load may take ~30s.
+            </footer>
+          )}
         </main>
       </div>
     </div>
@@ -68,13 +79,19 @@ const AppLayout: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <ThemeProvider>
-      <PomodoroProvider>
-        <BrowserRouter>
-          <AppLayout />
-        </BrowserRouter>
-      </PomodoroProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ServerWakeUpGate>
+        <ThemeProvider>
+          <ConfigProvider>
+            <PomodoroProvider>
+              <BrowserRouter>
+                <AppLayout />
+              </BrowserRouter>
+            </PomodoroProvider>
+          </ConfigProvider>
+        </ThemeProvider>
+      </ServerWakeUpGate>
+    </ErrorBoundary>
   );
 };
 
