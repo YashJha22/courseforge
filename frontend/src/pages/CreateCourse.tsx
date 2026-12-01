@@ -133,10 +133,40 @@ export const CreateCourse: React.FC = () => {
 
   return (
     <div className="py-10 px-8 md:px-14 max-w-5xl mx-auto space-y-10">
-      {/* Demo Mode Notice */}
+      {/* Demo Mode Notice + Local GitHub Setup Guide */}
       {demoMode && (
-        <div className="py-3 px-4 bg-[#EFE9DD] border border-[#E1DBD0] text-[#7A2E2A] text-sm font-serif italic text-center rounded-xs">
-          Public demo: browse the sample courses. Course creation is disabled.
+        <div className="p-6 bg-[#EFE9DD] border border-[#E1DBD0] text-[#1B1A17] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCD4C6] pb-3">
+            <span className="text-sm font-serif italic text-[#7A2E2A]">
+              Public demo: browse the sample courses. Want to generate your own courses for free?
+            </span>
+            <a
+              href="https://github.com/YashJha22/courseforge"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs uppercase tracking-wider font-medium px-3 py-1.5 bg-[#1B1A17] text-[#F6F2EA] hover:bg-[#7A2E2A] transition-colors"
+            >
+              GitHub Repo &rarr;
+            </a>
+          </div>
+          <p className="text-xs text-[#6B655B] leading-relaxed">
+            Course generation uses local AI (<strong>Ollama</strong>) and <code>yt-dlp</code>, which exceed free-tier cloud RAM limits. Clone the repo on your machine and follow these steps to create unlimited courses:
+          </p>
+          <pre className="p-3.5 bg-[#1B1A17] text-[#F6F2EA] text-[11px] leading-relaxed overflow-x-auto font-mono">
+{`# 1. Clone the repository
+git clone https://github.com/YashJha22/courseforge.git
+cd courseforge
+
+# 2. Setup Python backend & build React frontend
+python3 -m venv backend/venv && source backend/venv/bin/activate
+pip install -r backend/requirements.txt
+cd frontend && npm install --legacy-peer-deps && npm run build && cd ..
+
+# 3. Start local Ollama & run CourseForge
+ollama pull qwen2.5-coder:7b
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+# Open http://127.0.0.1:8000 and create courses!`}
+          </pre>
         </div>
       )}
 

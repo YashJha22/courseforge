@@ -84,19 +84,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMob
         </div>
 
         {/* Bottom Bar: New course button */}
-        <div className="p-8">
-          {demoMode ? (
-            <div className="py-2.5 px-3 bg-[#EFE9DD] border border-[#E1DBD0] text-[#6B655B] text-xs font-serif italic text-center rounded-xs select-none">
-              Public demo: browse the sample courses.
-            </div>
-          ) : (
-            <NavLink
-              to="/create"
-              onClick={onCloseMobile}
-              className="block w-full py-3 px-4 bg-[#1B1A17] text-[#F6F2EA] text-xs font-medium tracking-wider text-center uppercase hover:bg-[#2C2B27] transition-colors rounded-none"
-            >
-              New course
-            </NavLink>
+        <div className="p-8 space-y-2.5">
+          <NavLink
+            to="/create"
+            onClick={onCloseMobile}
+            className="block w-full py-3 px-4 bg-[#1B1A17] text-[#F6F2EA] text-xs font-medium tracking-wider text-center uppercase hover:bg-[#2C2B27] transition-colors rounded-none"
+          >
+            New course
+          </NavLink>
+          {demoMode && (
+            <p className="text-[11px] text-[#6B655B] font-serif italic text-center">
+              Public demo · Run locally to generate
+            </p>
           )}
         </div>
       </aside>
