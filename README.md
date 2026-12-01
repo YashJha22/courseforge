@@ -31,10 +31,12 @@ Inspired by CourseIt (courseit.xyz), built specifically for self-directed learne
 
 ## Tech Stack
 
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons
-- **Backend**: Python 3.10+, FastAPI, SQLAlchemy 2.0, SQLite
-- **AI & LLM**: Ollama (`qwen2.5-coder:7b`) / OpenAI-compatible endpoint
-- **Video & Transcripts**: `yt-dlp`, `youtube-transcript-api`, `whisper`
+- **Backend & AI:** Python 3.11+, FastAPI, Pydantic v2, OpenAI SDK (Structured Outputs), Grounded RAG, SQLAlchemy 2.0, SQLite (PostgreSQL-ready)
+- **Media & Transcription:** `yt-dlp`, `youtube-transcript-api`, OpenAI Whisper (automatic speech-to-text fallback)
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons
+- **DevOps & Testing:** Multi-stage Docker, Render Cloud (`render.yaml` IaC), Pytest (52 automated unit & integration tests)
+
+**Live Demo:** [https://courseforge-66rl.onrender.com](https://courseforge-66rl.onrender.com)
 
 ---
 
